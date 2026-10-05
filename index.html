@@ -1,1 +1,1490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
+  <title>ALI — Personal Command Center</title>
+
+  <style>
+    :root {
+      --bg: #0b0d10;
+      --panel: #12161b;
+      --panel-2: #171c22;
+      --border: #252c34;
+      --text: #f3f5f7;
+      --muted: #929aa5;
+      --green: #86d6a4;
+      --yellow: #f0c674;
+      --red: #ef8b8b;
+      --blue: #8db7ff;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family:
+        Inter,
+        ui-sans-serif,
+        system-ui,
+        -apple-system,
+        BlinkMacSystemFont,
+        "Segoe UI",
+        sans-serif;
+    }
+
+    .container {
+      max-width: 1500px;
+      margin: auto;
+      padding: 28px;
+    }
+
+    /* HEADER */
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 20px;
+      margin-bottom: 24px;
+    }
+
+    .title {
+      margin: 0;
+      font-size: 28px;
+      font-weight: 750;
+      letter-spacing: -0.5px;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 13px;
+      margin-top: 6px;
+    }
+
+    .status {
+      padding: 9px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      font-size: 12px;
+      color: var(--green);
+      white-space: nowrap;
+    }
+
+    .status.error {
+      color: var(--red);
+    }
+
+    /* KPI */
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .kpi {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+    }
+
+    .kpi-label {
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .kpi-value {
+      font-size: 29px;
+      font-weight: 750;
+      margin-top: 8px;
+    }
+
+    .kpi-small {
+      color: var(--muted);
+      font-size: 11px;
+      margin-top: 5px;
+    }
+
+    /* MAIN */
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1.35fr 0.85fr;
+      gap: 16px;
+    }
+
+    .stack {
+      display: grid;
+      gap: 16px;
+    }
+
+    .section {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 15px 18px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .section-header h2 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 650;
+    }
+
+    .section-body {
+      padding: 8px 18px 18px;
+    }
+
+    /* TASK */
+
+    .task {
+      padding: 14px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .task:last-child {
+      border-bottom: none;
+    }
+
+    .task-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .task-name {
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .task-meta {
+      color: var(--muted);
+      font-size: 11px;
+      margin-top: 5px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 5px 8px;
+      border-radius: 999px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 10px;
+      white-space: nowrap;
+    }
+
+    .empty {
+      color: var(--muted);
+      text-align: center;
+      padding: 22px 0;
+      font-size: 13px;
+    }
+
+    /* MONEY */
+
+    .money-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .money-card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+    }
+
+    .money-value {
+      font-size: 21px;
+      font-weight: 700;
+      margin-top: 6px;
+    }
+
+    /* CAREER */
+
+    .career-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    .career-stage {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 13px;
+    }
+
+    .career-stage-number {
+      font-size: 20px;
+      font-weight: 750;
+    }
+
+    .career-stage-name {
+      display: block;
+      color: var(--muted);
+      font-size: 10px;
+      margin-top: 4px;
+    }
+
+    /* FOOTER */
+
+    .footer {
+      color: var(--muted);
+      font-size: 11px;
+      text-align: center;
+      padding: 20px;
+    }
+
+    .loading {
+      color: var(--muted);
+      font-size: 13px;
+      padding: 20px 0;
+      text-align: center;
+    }
+
+    /* RESPONSIVE */
+
+    @media (max-width: 1000px) {
+      .kpi-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .main-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .container {
+        padding: 15px;
+      }
+
+      .header {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+
+      .kpi-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .career-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+<div class="container">
+
+  <!-- HEADER -->
+
+  <header class="header">
+
+    <div>
+      <h1 class="title">
+        ALI — PERSONAL COMMAND CENTER
+      </h1>
+
+      <div class="subtitle">
+        Active ClickUp system • Money first • Career second • Current obligations third
+      </div>
+    </div>
+
+    <div id="connectionStatus" class="status">
+      ● Connecting...
+    </div>
+
+  </header>
+
+
+  <!-- KPI -->
+
+  <section class="kpi-grid">
+
+    <div class="kpi">
+      <div class="kpi-label">
+        Today
+      </div>
+
+      <div id="todayCount" class="kpi-value">
+        —
+      </div>
+
+      <div class="kpi-small">
+        Active tasks
+      </div>
+    </div>
+
+
+    <div class="kpi">
+      <div class="kpi-label">
+        Attention
+      </div>
+
+      <div id="attentionCount" class="kpi-value">
+        —
+      </div>
+
+      <div class="kpi-small">
+        Overdue / follow-up
+      </div>
+    </div>
+
+
+    <div class="kpi">
+      <div class="kpi-label">
+        Receivable
+      </div>
+
+      <div id="receivableTotal" class="kpi-value">
+        —
+      </div>
+
+      <div class="kpi-small">
+        Money owed to Ali
+      </div>
+    </div>
+
+
+    <div class="kpi">
+      <div class="kpi-label">
+        Career
+      </div>
+
+      <div id="careerCount" class="kpi-value">
+        —
+      </div>
+
+      <div class="kpi-small">
+        Active opportunities
+      </div>
+    </div>
+
+
+    <div class="kpi">
+      <div class="kpi-label">
+        Waiting
+      </div>
+
+      <div id="waitingCount" class="kpi-value">
+        —
+      </div>
+
+      <div class="kpi-small">
+        Waiting for someone
+      </div>
+    </div>
+
+  </section>
+
+
+  <!-- MAIN -->
+
+  <div class="main-grid">
+
+    <!-- LEFT -->
+
+    <main class="stack">
+
+
+      <!-- TODAY -->
+
+      <section class="section">
+
+        <div class="section-header">
+
+          <h2>
+            TODAY
+          </h2>
+
+          <span id="todayMeta" class="pill">
+            Loading...
+          </span>
+
+        </div>
+
+        <div id="todayList" class="section-body">
+
+          <div class="loading">
+            Loading ClickUp...
+          </div>
+
+        </div>
+
+      </section>
+
+
+      <!-- ATTENTION -->
+
+      <section class="section">
+
+        <div class="section-header">
+
+          <h2>
+            ATTENTION REQUIRED
+          </h2>
+
+          <span class="pill">
+            Overdue / Follow-up
+          </span>
+
+        </div>
+
+        <div id="attentionList" class="section-body">
+
+          <div class="loading">
+            Loading...
+          </div>
+
+        </div>
+
+      </section>
+
+
+      <!-- THIS WEEK -->
+
+      <section class="section">
+
+        <div class="section-header">
+
+          <h2>
+            THIS WEEK
+          </h2>
+
+          <span id="weekMeta" class="pill">
+            Loading...
+          </span>
+
+        </div>
+
+        <div id="weekList" class="section-body">
+
+          <div class="loading">
+            Loading...
+          </div>
+
+        </div>
+
+      </section>
+
+
+      <!-- CAREER -->
+
+      <section class="section">
+
+        <div class="section-header">
+
+          <h2>
+            CAREER COMMAND CENTER
+          </h2>
+
+          <span class="pill">
+            Pipeline
+          </span>
+
+        </div>
+
+        <div id="careerPipeline" class="section-body">
+
+          <div class="loading">
+            Loading...
+          </div>
+
+        </div>
+
+      </section>
+
+    </main>
+
+
+    <!-- RIGHT -->
+
+    <aside class="stack">
+
+
+      <!-- MONEY -->
+
+      <section class="section">
+
+        <div class="section-header">
+
+          <h2>
+            MONEY CONTROL
+          </h2>
+
+          <span class="pill">
+            Cash discipline
+          </span>
+
+        </div>
+
+        <div class="section-body">
+
+          <div class="money-grid">
+
+            <div class="money-card">
+
+              <div class="kpi-label">
+                Receivable
+              </div>
+
+              <div id="moneyReceivable" class="money-value">
+                —
+              </div>
+
+            </div>
+
+
+            <div class="money-card">
+
+              <div class="kpi-label">
+                Payable
+              </div>
+
+              <div id="moneyPayable" class="money-value">
+                —
+              </div>
+
+            </div>
+
+          </div>
+
+
+          <div id="moneyList">
+
+            <div class="loading">
+              Loading...
+            </div>
+
+          </div>
+
+        </div>
+
+      </section>
+
+
+      <!-- WAITING -->
+
+      <section class="section">
+
+        <div class="section-header">
+
+          <h2>
+            WAITING FOR SOMEONE
+          </h2>
+
+          <span id="waitingMeta" class="pill">
+            Loading...
+          </span>
+
+        </div>
+
+        <div id="waitingList" class="section-body">
+
+          <div class="loading">
+            Loading...
+          </div>
+
+        </div>
+
+      </section>
+
+
+      <!-- LATER -->
+
+      <section class="section">
+
+        <div class="section-header">
+
+          <h2>
+            LATER
+          </h2>
+
+          <span class="pill">
+            Not active
+          </span>
+
+        </div>
+
+        <div id="laterList" class="section-body">
+
+          <div class="loading">
+            Loading...
+          </div>
+
+        </div>
+
+      </section>
+
+
+      <!-- OPERATING RULE -->
+
+      <section class="section">
+
+        <div class="section-header">
+
+          <h2>
+            OPERATING RULE
+          </h2>
+
+        </div>
+
+        <div class="section-body">
+
+          <div
+            style="
+              color:var(--muted);
+              font-size:12px;
+              line-height:1.8;
+            "
+          >
+
+            <strong style="color:var(--text)">
+              Active ClickUp
+            </strong>
+            =
+            what Ali needs to do now.
+
+            <br>
+
+            <strong style="color:var(--text)">
+              Archive
+            </strong>
+            =
+            what Ali has already done.
+
+            <br><br>
+
+            Income & obligations first
+
+            →
+
+            Employability second
+
+            →
+
+            One growth project third.
+
+            <br><br>
+
+            Completed work should not remain active.
+
+          </div>
+
+        </div>
+
+      </section>
+
+    </aside>
+
+  </div>
+
+
+  <div id="footer" class="footer">
+    Connecting to Command Center...
+  </div>
+
+</div>
+
+
+<script>
+
+  /*
+   * ALI — PERSONAL COMMAND CENTER
+   *
+   * Data source:
+   *
+   * /api/command-center
+   *
+   * Backend:
+   *
+   * Vercel
+   *
+   * Source:
+   *
+   * ClickUp
+   */
+
+
+  const API_URL = "/api/command-center";
+
+
+  /* -----------------------------
+     HELPERS
+  ----------------------------- */
+
+
+  function escapeHTML(value) {
+
+    return String(value ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+
+  }
+
+
+  function formatNumber(value) {
+
+    return new Intl.NumberFormat("en-US", {
+      maximumFractionDigits: 0
+    }).format(value || 0);
+
+  }
+
+
+  function formatMoney(value) {
+
+    return "PKR " + formatNumber(value);
+
+  }
+
+
+  function getStatus(task) {
+
+    return (
+      task?.status?.status ||
+      "Task"
+    );
+
+  }
+
+
+  function isCompleted(task) {
+
+    const status =
+      getStatus(task).toLowerCase();
+
+    return [
+      "completed",
+      "closed",
+      "done",
+      "archived"
+    ].includes(status);
+
+  }
+
+
+  function isActive(task) {
+
+    return !isCompleted(task);
+
+  }
+
+
+  function getDueDate(task) {
+
+    if (!task?.due_date) {
+      return null;
+    }
+
+    return Number(task.due_date);
+
+  }
+
+
+  function isOverdue(task) {
+
+    const due =
+      getDueDate(task);
+
+    if (!due) {
+      return false;
+    }
+
+    return (
+      due < Date.now() &&
+      isActive(task)
+    );
+
+  }
+
+
+  function getCustomField(task, fieldName) {
+
+    const fields =
+      task?.custom_fields || [];
+
+    return fields.find(
+      field =>
+        String(field.name || "")
+          .toLowerCase() ===
+        fieldName.toLowerCase()
+    );
+
+  }
+
+
+  function getNumericField(task, fieldName) {
+
+    const field =
+      getCustomField(
+        task,
+        fieldName
+      );
+
+    if (
+      field &&
+      typeof field.value === "number"
+    ) {
+
+      return field.value;
+
+    }
+
+    return 0;
+
+  }
+
+
+  /* -----------------------------
+     TASK RENDERING
+  ----------------------------- */
+
+
+  function renderTask(task) {
+
+    const status =
+      getStatus(task);
+
+    let updated = "";
+
+    if (task.date_updated) {
+
+      updated =
+        "Updated " +
+        new Date(
+          Number(task.date_updated)
+        ).toLocaleDateString();
+
+    }
+
+
+    return `
+
+      <div class="task">
+
+        <div class="task-row">
+
+          <div class="task-name">
+
+            ${escapeHTML(task.name)}
+
+          </div>
+
+          <span class="pill">
+
+            ${escapeHTML(status)}
+
+          </span>
+
+        </div>
+
+
+        <div class="task-meta">
+
+          ${escapeHTML(updated)}
+
+        </div>
+
+      </div>
+
+    `;
+
+  }
+
+
+  function renderTaskList(
+    elementId,
+    tasks,
+    emptyMessage
+  ) {
+
+    const element =
+      document.getElementById(
+        elementId
+      );
+
+
+    if (!tasks || tasks.length === 0) {
+
+      element.innerHTML = `
+
+        <div class="empty">
+
+          ${escapeHTML(
+            emptyMessage ||
+            "Nothing here yet."
+          )}
+
+        </div>
+
+      `;
+
+      return;
+
+    }
+
+
+    element.innerHTML =
+      tasks
+        .slice(0, 15)
+        .map(renderTask)
+        .join("");
+
+  }
+
+
+  /* -----------------------------
+     CAREER PIPELINE
+  ----------------------------- */
+
+
+  function renderCareerPipeline(tasks) {
+
+    const element =
+      document.getElementById(
+        "careerPipeline"
+      );
+
+
+    if (!tasks.length) {
+
+      element.innerHTML = `
+
+        <div class="empty">
+
+          No career opportunities yet.
+
+        </div>
+
+      `;
+
+      return;
+
+    }
+
+
+    const stages = [
+
+      "researching",
+      "ready to apply",
+      "applied",
+      "follow-up",
+      "interview",
+      "offer",
+      "rejected",
+      "withdrawn"
+
+    ];
+
+
+    element.innerHTML = `
+
+      <div class="career-grid">
+
+        ${stages.map(stage => {
+
+          const count =
+            tasks.filter(task =>
+              getStatus(task)
+                .toLowerCase() === stage
+            ).length;
+
+
+          return `
+
+            <div class="career-stage">
+
+              <div class="career-stage-number">
+
+                ${count}
+
+              </div>
+
+              <span class="career-stage-name">
+
+                ${escapeHTML(stage)}
+
+              </span>
+
+            </div>
+
+          `;
+
+        }).join("")}
+
+      </div>
+
+    `;
+
+  }
+
+
+  /* -----------------------------
+     MONEY
+  ----------------------------- */
+
+
+  function calculateMoney(tasks) {
+
+    let receivable = 0;
+
+    let payable = 0;
+
+
+    tasks.forEach(task => {
+
+      const amount =
+        getNumericField(
+          task,
+          "Amount"
+        );
+
+
+      const statusField =
+        getCustomField(
+          task,
+          "Payment Status"
+        );
+
+
+      const paymentStatus =
+        String(
+          statusField?.value || ""
+        ).toLowerCase();
+
+
+      if (
+        paymentStatus.includes(
+          "receivable"
+        )
+      ) {
+
+        receivable += amount;
+
+      }
+
+
+      if (
+        paymentStatus.includes(
+          "payable"
+        )
+      ) {
+
+        payable += amount;
+
+      }
+
+    });
+
+
+    return {
+      receivable,
+      payable
+    };
+
+  }
+
+
+  function renderMoney(tasks) {
+
+    const totals =
+      calculateMoney(tasks);
+
+
+    document.getElementById(
+      "receivableTotal"
+    ).textContent =
+      formatMoney(
+        totals.receivable
+      );
+
+
+    document.getElementById(
+      "moneyReceivable"
+    ).textContent =
+      formatMoney(
+        totals.receivable
+      );
+
+
+    document.getElementById(
+      "moneyPayable"
+    ).textContent =
+      formatMoney(
+        totals.payable
+      );
+
+
+    renderTaskList(
+      "moneyList",
+      tasks,
+      "No money items yet."
+    );
+
+  }
+
+
+  /* -----------------------------
+     MAIN DATA LOAD
+  ----------------------------- */
+
+
+  async function loadCommandCenter() {
+
+    const status =
+      document.getElementById(
+        "connectionStatus"
+      );
+
+
+    try {
+
+      status.textContent =
+        "● Connecting...";
+
+      status.classList.remove(
+        "error"
+      );
+
+
+      const response =
+        await fetch(
+          API_URL,
+          {
+            method: "GET",
+            cache: "no-store"
+          }
+        );
+
+
+      if (!response.ok) {
+
+        throw new Error(
+          "Command Center API returned HTTP " +
+          response.status
+        );
+
+      }
+
+
+      const data =
+        await response.json();
+
+
+      if (!data.ok) {
+
+        throw new Error(
+          data.error ||
+          "Command Center API error"
+        );
+
+      }
+
+
+      const lists =
+        data.lists || {};
+
+
+      /* LIST DATA */
+
+
+      const today =
+        lists.today?.tasks || [];
+
+
+      const week =
+        lists.week?.tasks || [];
+
+
+      const waiting =
+        lists.waiting?.tasks || [];
+
+
+      const completed =
+        lists.completed?.tasks || [];
+
+
+      const later =
+        lists.later?.tasks || [];
+
+
+      const money =
+        lists.money?.tasks || [];
+
+
+      const career =
+        lists.career?.tasks || [];
+
+
+      /* ACTIVE TODAY */
+
+
+      const activeToday =
+        today.filter(
+          isActive
+        );
+
+
+      /* ACTIVE WAITING */
+
+
+      const activeWaiting =
+        waiting.filter(
+          isActive
+        );
+
+
+      /* ACTIVE CAREER */
+
+
+      const activeCareer =
+        career.filter(
+          isActive
+        );
+
+
+      /* ATTENTION */
+
+
+      const attention = [
+
+        ...today,
+
+        ...week,
+
+        ...waiting
+
+      ].filter(
+        isOverdue
+      );
+
+
+      /* -----------------------------
+         KPI
+      ----------------------------- */
+
+
+      document.getElementById(
+        "todayCount"
+      ).textContent =
+        activeToday.length;
+
+
+      document.getElementById(
+        "attentionCount"
+      ).textContent =
+        attention.length;
+
+
+      document.getElementById(
+        "waitingCount"
+      ).textContent =
+        activeWaiting.length;
+
+
+      document.getElementById(
+        "careerCount"
+      ).textContent =
+        activeCareer.length;
+
+
+      /* -----------------------------
+         LISTS
+      ----------------------------- */
+
+
+      renderTaskList(
+        "todayList",
+        activeToday,
+        "No tasks scheduled for today."
+      );
+
+
+      renderTaskList(
+        "attentionList",
+        attention,
+        "No overdue items."
+      );
+
+
+      renderTaskList(
+        "weekList",
+        week.filter(isActive),
+        "No active tasks this week."
+      );
+
+
+      renderTaskList(
+        "waitingList",
+        activeWaiting,
+        "Nothing waiting."
+      );
+
+
+      renderTaskList(
+        "laterList",
+        later.filter(isActive),
+        "Nothing parked."
+      );
+
+
+      /* -----------------------------
+         CAREER
+      ----------------------------- */
+
+
+      renderCareerPipeline(
+        activeCareer
+      );
+
+
+      /* -----------------------------
+         MONEY
+      ----------------------------- */
+
+
+      renderMoney(
+        money.filter(isActive)
+      );
+
+
+      /* -----------------------------
+         META
+      ----------------------------- */
+
+
+      document.getElementById(
+        "todayMeta"
+      ).textContent =
+        activeToday.length +
+        " task" +
+        (
+          activeToday.length === 1
+            ? ""
+            : "s"
+        );
+
+
+      document.getElementById(
+        "weekMeta"
+      ).textContent =
+        week.filter(isActive).length +
+        " task" +
+        (
+          week.filter(isActive).length === 1
+            ? ""
+            : "s"
+        );
+
+
+      document.getElementById(
+        "waitingMeta"
+      ).textContent =
+        activeWaiting.length +
+        " item" +
+        (
+          activeWaiting.length === 1
+            ? ""
+            : "s"
+        );
+
+
+      /* -----------------------------
+         CONNECTION STATUS
+      ----------------------------- */
+
+
+      status.textContent =
+        "● Live • ClickUp connected";
+
+
+      document.getElementById(
+        "footer"
+      ).textContent =
+        "Last synced " +
+        new Date(
+          data.updatedAt
+        ).toLocaleString() +
+        " • Read-only Command Center";
+
+
+    } catch (error) {
+
+      console.error(
+        "Command Center error:",
+        error
+      );
+
+
+      status.textContent =
+        "● Connection error";
+
+
+      status.classList.add(
+        "error"
+      );
+
+
+      document.getElementById(
+        "footer"
+      ).textContent =
+        error.message;
+
+    }
+
+  }
+
+
+  /* -----------------------------
+     START
+  ----------------------------- */
+
+
+  loadCommandCenter();
+
+
+  /*
+   * Refresh every 60 seconds.
+   */
+
+  setInterval(
+    loadCommandCenter,
+    60000
+  );
+
+</script>
+
+</body>
+</html>
