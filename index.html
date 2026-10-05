@@ -871,13 +871,9 @@
         fieldName
       );
 
-    if (
-      field &&
-      typeof field.value === "number"
-    ) {
-
-      return field.value;
-
+    if (field) {
+      const numericValue = Number(field.value);
+      return Number.isFinite(numericValue) ? numericValue : 0;
     }
 
     return 0;
@@ -1097,10 +1093,18 @@
         );
 
 
-      const paymentStatus =
-        String(
-          statusField?.value || ""
-        ).toLowerCase();
+      let paymentStatus = "";
+
+      if (statusField) {
+        const rawValue = statusField.value;
+        const options = statusField.type_config?.options || [];
+        const selected = options.find(option =>
+          String(option.id) === String(rawValue) ||
+          String(option.orderindex) === String(rawValue) ||
+          String(option.name).toLowerCase() === String(rawValue).toLowerCase()
+        );
+        paymentStatus = String(selected?.name || rawValue || "").toLowerCase();
+      }
 
 
       if (
