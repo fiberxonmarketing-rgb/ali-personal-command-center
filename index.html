@@ -119,7 +119,7 @@ function renderAll(){
  document.getElementById("nowCard").innerHTML='<div class="eyebrow">WHAT MATTERS NOW</div><div class="hero-title">'+esc(big?.name||today[0]?.name||"No active TODAY task")+'</div><div class="hero-meta">'+(big?"Highest-priority item from the live TODAY list.":"The system has no active TODAY task to elevate.")+'</div><div class="action"><button class="btn primary" onclick="switchView(\'today\')">OPEN TODAY</button><button class="btn" onclick="document.getElementById(\'commandInput\').focus()">COMMAND</button></div>';
  document.getElementById("todayCount").textContent=today.length+" active";
  document.getElementById("todayList").innerHTML=today.slice(0,6).map(cardTask).join("")||'<div class="empty">No active TODAY tasks.</div>';
- document.getElementById("timeline").innerHTML=SCHEDULE.map((s,i)=>'<div class="slot '+(i===ci?"now":"")+'"><span class="slot-time">'+s[0]+"–"+s[1]+'</span><span>'+esc(s[2])+'</span><span class="slot-state">'+(i===ci?"● NOW":"PLANNED")+'</span></div>').join("");
+ document.getElementById("timeline").innerHTML=SCHEDULE.map((s,i)=>{const st=slotState(i);return '<div class="slot '+(i===ci?"now":"")+'"><span class="slot-time">'+s[0]+"–"+s[1]+'</span><span>'+esc(s[2])+'</span><span class="slot-state">'+(i===ci?"● NOW":st.toUpperCase())+' <button class="btn" style="padding:4px 7px;margin-left:5px" data-slot-action="'+i+'">'+(st==="completed"?"UNDO":"COMPLETE")+'</button></span></div>'}).join("");
  document.getElementById("progressText").textContent="PKT · current block highlighted";
  document.getElementById("moneySnapshot").innerHTML='<div class="row"><div><div class="name">Receivable</div><div class="meta">Expected money, not cash</div></div><strong style="color:var(--amber)">'+money(rec)+'</strong></div><div class="row"><div><div class="name">Payable</div><div class="meta">Outstanding obligation</div></div><strong style="color:var(--red)">'+money(pay)+'</strong></div><div class="row"><div><div class="name">Confirmed cash</div><div class="meta">Current confirmed ledger</div></div><strong>PKR 3,400*</strong></div>';
  document.getElementById("waitingSnapshot").innerHTML=waiting.slice(0,4).map(cardTask).join("")||'<div class="empty">Nothing waiting.</div>';
@@ -141,7 +141,22 @@ async function load(){
  try{let r=await fetch(API_URL,{headers:{"X-Command-Center-Key":key},cache:"no-store"});if(r.status===401){localStorage.removeItem(KEY);throw Error("Access key rejected.")}if(!r.ok)throw Error("API HTTP "+r.status);let d=await r.json();if(!d.ok)throw Error(d.error||"API error");DATA=d;st.textContent="● LIVE · ClickUp connected";renderAll()}catch(e){st.textContent="● Connection error";st.classList.add("error");document.getElementById("nowCard").innerHTML='<div class="eyebrow">SYSTEM ALERT</div><div class="hero-title">ClickUp data could not be loaded.</div><div class="hero-meta">'+esc(e.message)+'</div>'}}
 function switchView(v){activeView=v;document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.view===v));document.querySelectorAll(".view").forEach(x=>x.classList.toggle("active",x.id==="view-"+v))}
 document.querySelectorAll(".nav button").forEach(b=>b.onclick=()=>switchView(b.dataset.view));
-document.getElementById("commandBtn").onclick=runCommand;document.getElementById("commandInput").addEventListener("keydown",e=>{if(e.key==="Enter")runCommand()});
+document.getElementById("commandBtn").onclick=runCommand;
+document.getElementById("commandInput").addEventListener("keydown",e=>{if(e.key==="Enter")runCommand()});
+document.addEventListener("click",async e=>{
+  const slot=e.target.closest("[data-slot-action]");
+  if(slot){const i=Number(slot.dataset.slotAction);setSlot(i,slotState(i)==="completed"?"planned":"completed");return}
+  const task=e.target.closest("[data-task-action]");
+  if(task){await completeTask(task.dataset.taskAction);return}
+});
+function scheduleKey(){return "ali_command_center_schedule_"+dateKey()}
+function scheduleLog(){try{return JSON.parse(localStorage.getItem(scheduleKey())||"{}")}catch{return {}}}
+function slotState(i){return scheduleLog()[i]?.status||"planned"}
+function setSlot(i,s){const l=scheduleLog();l[i]={status:s,updatedAt:new Date().toISOString()};localStorage.setItem(scheduleKey(),JSON.stringify(l));renderAll()}
+async function completeTask(id){
+ const key=localStorage.getItem(KEY);if(!key){alert("Command Center access key is not set.");return}
+ try{const r=await fetch(OPERATOR_URL,{method:"POST",headers:{"Content-Type":"application/json","X-Command-Center-Key":key},body:JSON.stringify({mode:"execute",command:"complete "+id,confirm:true})});const d=await r.json();if(!r.ok||d.ok===false)throw Error(d.error||"Could not update ClickUp");await load()}catch(e){alert("ClickUp update failed: "+e.message)}
+}
 function openQALesson(){const links=["https://drive.google.com/open?id=1UEyy3ahDAkg0it-xdWPFhpbozfCxMYC3&usp=drive_copy","https://drive.google.com/open?id=1yLjYBGGnkmX5NuEsG7IyFhz_-biIlZHa&usp=drive_copy","https://drive.google.com/open?id=1i-N8VNzTv0unZ8XUeXqz4c4-4fJlRhDp&usp=drive_copy","https://drive.google.com/open?id=1N-6GvIitbpL4fKAMY1PXnIwTz7BEIBpm&usp=drive_copy","https://drive.google.com/open?id=1vpYLF-6hHgkfDjEjKA1uhjlIoS5YSIB&usp=drive_copy","https://drive.google.com/open?id=1BznQ1BHagSIyyRmkAsoWOiaNV8uFg1Ye&usp=drive_copy","https://drive.google.com/open?id=1A1heiQC-iWWrSRgcEPvL41HViGtr8bi1&usp=drive_copy","https://drive.google.com/open?id=19_b368XhQGi79r2WxJq3ElIGMG3xELc3&usp=drive_copy","https://drive.google.com/open?id=1-ZTY1xHF20cuxbUINFYZwtyaApj_QruN&usp=drive_copy","https://drive.google.com/open?id=1MP_JFMdxFCLMqLIzddJXbD0yU0YXgeGy&usp=drive_copy","https://drive.google.com/open?id=1NuSp2-Q_ui_qtgAoLZ1S1LxUb5yc7C_N&usp=drive_copy","https://drive.google.com/open?id=1WGd5UGwD_AzU7qMDpXkEuMMCuSwBN8MH&usp=drive_copy","https://drive.google.com/open?id=1E7EzuM3uQPyMTs9mVP3P1FKRtohXXRcj&usp=drive_copy","https://drive.google.com/open?id=1wwcO98DKjIXVjbCZw-wBTgUTwEilgSMd&usp=drive_copy","https://drive.google.com/open?id=1RVWdwhthwh5VFIZhjDBMyme5ET2p-OduUH&usp=drive_copy","https://drive.google.com/open?id=1bnJ32PVx2DB-_0MfeNcT2seSAhs_dzDp&usp=drive_copy"];const q=qaProgress();window.open(links[Math.min(q.index,15)],"_blank","noopener");}
 function completeQALesson(){const q=qaProgress();if(q.completedOn===dateKey())return;q.index=Math.min(16,q.index+1);q.completedOn=dateKey();localStorage.setItem("ali_command_center_qa_progress_v1",JSON.stringify(q));renderAll()}
 let pendingCommand="";
