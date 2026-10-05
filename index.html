@@ -53,7 +53,7 @@ main{max-width:1500px;width:100%;margin:auto;padding:22px 28px 40px}.top{display
   <button id="commandBtn">RUN COMMAND</button>
 </div>
 <div class="command-result" id="commandResult"></div>
-<div class="connection card" id="connectionPanel" style="display:none;margin-bottom:18px">
+<div class="connection card" id="connectionPanel" style="display:block;margin-bottom:18px">
   <div class="section-title">CLICKUP CONNECTION</div>
   <div class="meta" style="margin:6px 0 9px">Enter the Command Center access key. It is stored only in this browser and sent to the protected server endpoint.</div>
   <div style="display:flex;gap:8px">
@@ -91,6 +91,19 @@ main{max-width:1500px;width:100%;margin:auto;padding:22px 28px 40px}.top{display
 </main>
 </div>
 
+<script>
+(function(){
+  function bootClock(){
+    try{
+      var now=new Date();
+      var clock=document.getElementById("clock"), date=document.getElementById("date");
+      if(clock) clock.textContent=new Intl.DateTimeFormat("en-PK",{timeZone:"Asia/Karachi",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:true}).format(now);
+      if(date) date.textContent=new Intl.DateTimeFormat("en-PK",{timeZone:"Asia/Karachi",weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(now)+" · PKT";
+    }catch(e){}
+  }
+  bootClock(); setInterval(bootClock,1000);
+})();
+</script>
 <script>
 const TZ="Asia/Karachi",API_URL="/api/command-center",OPERATOR_URL="/api/operator",KEY="ali_command_center_access_key";
 const QA=[
