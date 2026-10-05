@@ -104,281 +104,118 @@ main{max-width:1500px;width:100%;margin:auto;padding:22px 28px 40px}.top{display
   bootClock(); setInterval(bootClock,1000);
 })();
 </script>
-<div id="bootDiag" style="position:fixed;left:10px;bottom:10px;z-index:9999;background:#111923;border:1px solid #2c3a4a;color:#edf1f5;padding:8px 10px;border-radius:7px;font:10px system-ui">FRONTEND LOADED · JAVASCRIPT BOOT: checking…</div>
-<script>
+</body>
+</html><script>
 (function(){
-  "use strict";
-  var TZ="Asia/Karachi";
-  var API_URL="/api/command-center";
-  var OPERATOR_URL="/api/operator";
-  var KEY="ali_command_center_access_key";
-  var DATA={lists:{}};
-
-  var QA=[
-    ["QA-01","فاتحہ 1تا 3 ضمائر منفصلہ مذکر"],["QA-02","فاتحہ 4 تا 5 واحد جمع مذکر"],
-    ["QA-03","فاتحہ 6 ,7 ضمائر منفصلہ مونث"],["QA-04","تسبیحات واحد جمع مونث"],
-    ["QA-05","تسبیحات جمع مونث"],["QA-06","دعائیں واحد جمع مذکر"],["QA-07","دعائیں واحد جمع مونث"],
-    ["QA-08","قرآنی الفاظ"],["QA-09","اسماء"],["QA-10","افعال"],["QA-11","حروف"],
-    ["QA-12","ترجمہ و مفہوم"],["QA-13","مختصر قواعد"],["QA-14","تلاوت و تلفظ"],["QA-15","روزمرہ عربی"],["QA-16","مکمل جائزہ"]
-  ];
-  var LINKS=[
-    "https://drive.google.com/open?id=1UEyy3ahDAkg0it-xdWPFhpbozfCxMYC3&usp=drive_copy","https://drive.google.com/open?id=1yLjYBGGnkmX5NuEsG7IyFhz_-biIlZHa&usp=drive_copy",
-    "https://drive.google.com/open?id=1i-N8VNzTv0unZ8XUeXqz4c4-4fJlRhDp&usp=drive_copy","https://drive.google.com/open?id=1N-6GvIitbpL4fKAMY1PXnIwTz7BEIBpm&usp=drive_copy",
-    "https://drive.google.com/open?id=1vpYLF-6hHgkfDjEjKA1uhjlIoS5YSIB&usp=drive_copy","https://drive.google.com/open?id=1BznQ1BHagSIyyRmkAsoWOiaNV8uFg1Ye&usp=drive_copy",
-    "https://drive.google.com/open?id=1A1heiQC-iWWrSRgcEPvL41HViGtr8bi1&usp=drive_copy","https://drive.google.com/open?id=19_b368XhQGi79r2WxJq3ElIGMG3xELc3&usp=drive_copy",
-    "https://drive.google.com/open?id=1-ZTY1xHF20cuxbUINFYZwtyaApj_QruN&usp=drive_copy","https://drive.google.com/open?id=1MP_JFMdxFCLMqLIzddJXbD0yU0YXgeGy&usp=drive_copy",
-    "https://drive.google.com/open?id=1NuSp2-Q_ui_qtgAoLZ1S1LxUb5yc7C_N&usp=drive_copy","https://drive.google.com/open?id=1WGd5UGwD_AzU7qMDpXkEuMMCuSwBN8MH&usp=drive_copy",
-    "https://drive.google.com/open?id=1E7EzuM3uQPyMTs9mVP3P1FKRtohXXRcj&usp=drive_copy","https://drive.google.com/open?id=1wwcO98DKjIXVjbCZw-wBTgUTwEilgSMd&usp=drive_copy",
-    "https://drive.google.com/open?id=1RVWdwhthwh5VFIZhjDBMyme5ET2p-OduUH&usp=drive_copy","https://drive.google.com/open?id=1bnJ32PVx2DB-_0MfeNcT2seSAhs_dzDp&usp=drive_copy"
-  ];
-  var SCHEDULE=[
-    ["03:00","03:30","Wake up + refresh"],["03:30","04:00","Tahajjud + morning preparation"],
-    ["04:00","06:30","Deep Work — today’s highest priority"],["06:30","07:00","Fajr + breakfast + bath"],
-    ["07:00","07:30","Qur’an / Tafseer audio"],["07:30","08:00","Daily Quran & Arabic QA lesson / revision"],
-    ["08:00","13:00","Office work"],["13:00","13:30","Zuhr + lunch"],["13:30","15:30","One scholarship application"],
-    ["15:30","16:15","Travel home"],["16:15","18:00","House tasks + rest + Asr"],["18:15","19:00","Maghrib + exercise"],
-    ["19:00","21:00","Current priority / career / growth"],["21:00","03:00","Sleep"]
-  ];
-
-  function esc(v){return String(v==null?"":v).replace(/[&<>"]/g,function(m){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]});}
-  function nowParts(){
-    var p=new Intl.DateTimeFormat("en-CA",{timeZone:TZ,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).formatToParts(new Date());
-    var o={}; p.forEach(function(x){if(x.type!=="literal")o[x.type]=x.value;}); return o;
-  }
-  function dateKey(){var p=nowParts();return p.year+"-"+p.month+"-"+p.day;}
-  function minutes(){var p=nowParts();return Number(p.hour)*60+Number(p.minute);}
-  function toMin(s){var a=s.split(":");return Number(a[0])*60+Number(a[1]);}
-  function currentIndex(){
-    var m=minutes();
-    for(var i=0;i<SCHEDULE.length;i++){var s=toMin(SCHEDULE[i][0]),e=toMin(SCHEDULE[i][1]);if(e<=s?(m>=s||m<e):(m>=s&&m<e))return i;}
-    return -1;
-  }
-  function renderClock(){
-    var d=new Date();
-    var c=document.getElementById("clock"),dt=document.getElementById("date");
-    if(c)c.textContent=new Intl.DateTimeFormat("en-PK",{timeZone:TZ,hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:true}).format(d);
-    if(dt)dt.textContent=new Intl.DateTimeFormat("en-PK",{timeZone:TZ,weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(d)+" · PKT";
-  }
-  function taskStatus(t){return String(t&&t.status&&t.status.status||"active").toLowerCase();}
-  function active(t){return ["completed","closed","done","archived"].indexOf(taskStatus(t))<0;}
-  function overdue(t){return active(t)&&t.due_date&&Number(t.due_date)<Date.now();}
-  function tasks(k){return DATA.lists&&DATA.lists[k]&&Array.isArray(DATA.lists[k].tasks)?DATA.lists[k].tasks.filter(active):[];}
-  function field(t,n){var fs=t.custom_fields||[];for(var i=0;i<fs.length;i++)if(String(fs[i].name||"").toLowerCase()===n.toLowerCase())return fs[i];return null;}
-  function fieldValue(t,n){var f=field(t,n);if(!f)return "";var opts=f.type_config&&f.type_config.options||[];for(var i=0;i<opts.length;i++){if(String(opts[i].id)===String(f.value)||String(opts[i].orderindex)===String(f.value))return String(opts[i].name||"");}return String(f.value||"");}
-  function amount(t){var f=field(t,"Amount");return Number(f&&f.value||0)||0;}
-  function money(n){return "PKR "+Number(n||0).toLocaleString("en-PK");}
-  function taskButton(t){return '<button class="btn" data-task-action="'+esc(t.id)+'">DONE</button>';}
-  function cardTask(t){return '<div class="row"><div><div class="name">'+esc(t.name)+'</div><div class="meta">'+esc(taskStatus(t))+(overdue(t)?" · OVERDUE":"")+'</div></div><div style="display:flex;align-items:center;gap:6px"><span class="pill '+(overdue(t)?"red":"")+'">'+esc(taskStatus(t))+'</span>'+taskButton(t)+'</div></div>';}
-
-  function scheduleKey(){return "ali_command_center_schedule_"+dateKey();}
-  function scheduleLog(){try{return JSON.parse(localStorage.getItem(scheduleKey())||"{}");}catch(e){return {};}}
-  function slotState(i){var l=scheduleLog();return l[i]&&l[i].status||"planned";}
-  function setSlot(i,s){var l=scheduleLog();l[i]={status:s,updatedAt:new Date().toISOString()};localStorage.setItem(scheduleKey(),JSON.stringify(l));renderAll();}
-
-  function qaProgress(){try{return JSON.parse(localStorage.getItem("ali_command_center_qa_progress_v1")||"null")||{index:0,completedOn:null};}catch(e){return {index:0,completedOn:null};}}
-  window.openQALesson=function(){var q=qaProgress();window.open(LINKS[Math.min(q.index,15)],"_blank","noopener");};
-  window.completeQALesson=function(){var q=qaProgress();if(q.completedOn===dateKey())return;q.index=Math.min(16,q.index+1);q.completedOn=dateKey();localStorage.setItem("ali_command_center_qa_progress_v1",JSON.stringify(q));renderAll();};
-
-  function renderAll(){
-    var today=tasks("today"), waiting=tasks("waiting"), moneyTasks=tasks("money"), career=tasks("career"), later=tasks("later"), week=tasks("week");
-    var attention=today.concat(week).concat(waiting).filter(overdue);
-    var rec=0,pay=0;
-    moneyTasks.forEach(function(t){var ps=fieldValue(t,"Payment Status").toLowerCase();if(ps.indexOf("receivable")>=0)rec+=amount(t);if(ps.indexOf("payable")>=0)pay+=amount(t);});
-    var q=qaProgress(), completed=q.completedOn===dateKey()?Math.max(0,q.index-1):q.index;
-    var ci=currentIndex();
-
-    document.getElementById("kpis").innerHTML=[["TODAY",today.length,"active tasks"],["ATTENTION",attention.length,"overdue items"],["WAITING",waiting.length,"active items"],["CAREER",career.length,"active opportunities"]].map(function(x){return '<div class="kpi"><div class="kpi-label">'+x[0]+'</div><div class="kpi-value">'+x[1]+'</div><div class="kpi-note">'+x[2]+'</div></div>';}).join("");
-    document.getElementById("nowCard").innerHTML='<div class="eyebrow">WHAT MATTERS NOW</div><div class="hero-title">'+esc(today[0]&&today[0].name||"No active TODAY task")+'</div><div class="hero-meta">Live ClickUp priority. Use DONE only when the work is actually completed.</div><div class="action"><button class="btn primary" onclick="switchView(\'today\')">OPEN TODAY</button><button class="btn" onclick="document.getElementById(\'commandInput\').focus()">COMMAND</button></div>';
-    document.getElementById("todayCount").textContent=today.length+" active";
-    document.getElementById("todayList").innerHTML=today.slice(0,8).map(cardTask).join("")||'<div class="empty">No active TODAY tasks.</div>';
-
-    document.getElementById("timeline").innerHTML=SCHEDULE.map(function(s,i){var st=slotState(i);return '<div class="slot '+(i===ci?"now":"")+'"><span class="slot-time">'+s[0]+"–"+s[1]+'</span><span>'+esc(s[2])+'</span><span class="slot-state">'+(i===ci?"● NOW":st.toUpperCase())+' <button class="btn" data-slot-action="'+i+'">'+(st==="completed"?"UNDO":"COMPLETE")+"</button></span></div>";}).join("");
-    document.getElementById("progressText").textContent="PKT · current block highlighted";
-
-    document.getElementById("moneySnapshot").innerHTML='<div class="row"><div><div class="name">Receivable</div><div class="meta">Expected money, not cash</div></div><strong style="color:var(--amber)">'+money(rec)+'</strong></div><div class="row"><div><div class="name">Payable</div><div class="meta">Outstanding obligation</div></div><strong style="color:var(--red)">'+money(pay)+'</strong></div><div class="row"><div><div class="name">Confirmed cash</div><div class="meta">Current confirmed ledger</div></div><strong>PKR 3,400*</strong></div>';
-    document.getElementById("waitingSnapshot").innerHTML=waiting.slice(0,5).map(cardTask).join("")||'<div class="empty">Nothing waiting.</div>';
-    document.getElementById("scholarshipSnapshot").innerHTML='<div class="queue-item"><div class="queue-top"><div class="queue-name">ACTIVE TARGET</div><span class="pill purple">ONE AT A TIME</span></div><div class="meta">UNSW International Scholarships · 30 Oct 2026</div><div class="meta">Next: verify eligibility, complete required steps, submit.</div></div><div class="meta" style="margin-top:8px">Next queue: Open Doors Russia · 1 Nov 2026</div>';
-    document.getElementById("careerSnapshot").innerHTML=career.slice(0,5).map(cardTask).join("")||'<div class="empty">No active career opportunities.</div>';
-
-    document.getElementById("todayFull").innerHTML=today.concat(attention).filter(function(t,i,a){return a.findIndex(function(x){return x.id===t.id;})===i;}).map(cardTask).join("")||'<div class="empty">No active TODAY items.</div>';
-    document.getElementById("moneyFull").innerHTML=moneyTasks.map(function(t){return '<div class="queue-item"><div class="queue-top"><div class="queue-name">'+esc(t.name)+'</div><strong>'+money(amount(t))+'</strong></div><div class="meta">'+esc(fieldValue(t,"Payment Status")||"Payment status not set")+'</div></div>';}).join("")||'<div class="empty">No active money items.</div>';
-    document.getElementById("waitingFull").innerHTML=waiting.map(cardTask).join("")||'<div class="empty">Nothing waiting.</div>';
-    document.getElementById("scholarshipFull").innerHTML='<div class="queue-item"><div class="queue-top"><div class="queue-name">ACTIVE — UNSW International Scholarships</div><span class="pill red">30 OCT 2026</span></div><div class="meta">Verify eligibility → complete admission/scholarship steps → submit.</div></div><div class="queue-item"><div class="queue-top"><div class="queue-name">NEXT — Open Doors Russia</div><span class="pill red">1 NOV 2026</span></div></div><div class="queue-item"><div class="queue-top"><div class="queue-name">UPCOMING — Friedrich Ebert Foundation</div><span class="pill amber">30 NOV 2026</span></div></div><div class="queue-item"><div class="queue-top"><div class="queue-name">FUTURE — Oxford Reach Oxford / Simon & June Li</div><span class="pill">26 JAN 2027</span></div><div class="meta">Requires Oxford admission/offer.</div></div>';
-    document.getElementById("careerFull").innerHTML=career.map(cardTask).join("")||'<div class="empty">No active career opportunities.</div>';
-    document.getElementById("learningFull").innerHTML='<div class="queue-item"><div class="queue-top"><div class="queue-name">'+esc(QA[Math.min(q.index,15)][0])+" — "+esc(QA[Math.min(q.index,15)][1])+'</div><span class="pill blue">'+completed+" / 16</span></div><div class="meta">One lesson per day. '+(q.completedOn===dateKey()?"Completed today — next lesson unlocks tomorrow.":"Today’s target is ready.")+'</div><div class="progress" style="margin-top:9px"><i style="width:'+(completed/16*100)+'%"></i></div><div class="action"><button class="btn" onclick="openQALesson()">OPEN TODAY’S PDF</button><button class="btn primary" '+(q.completedOn===dateKey()?"disabled":"")+' onclick="completeQALesson()">'+(q.completedOn===dateKey()?"COMPLETED TODAY":"MARK TODAY COMPLETE")+"</button></div></div>";
-    document.getElementById("growthFull").innerHTML='<div class="queue-item"><div class="queue-name">Personal Branding + Home Services</div><div class="meta">One growth project. It must not displace salary stability, money recovery, scholarship deadlines, family obligations or Quran/Islamic learning.</div></div>';
-    document.getElementById("reviewFull").innerHTML='<div class="row"><div class="name">Active today</div><strong>'+today.length+'</strong></div><div class="row"><div class="name">Overdue</div><strong>'+attention.length+'</strong></div><div class="row"><div class="name">Waiting</div><strong>'+waiting.length+'</strong></div><div class="row"><div class="name">Career pipeline</div><strong>'+career.length+'</strong></div><div class="row"><div class="name">Later / parked</div><strong>'+later.length+'</strong></div><div class="queue-item" style="margin-top:8px"><div class="name">Rule</div><div class="meta">Measure actual completed/missed work only. Never invent completion.</div></div>';
-  }
-
-  window.switchView=function(v){
-    document.querySelectorAll(".nav button").forEach(function(b){b.classList.toggle("active",b.getAttribute("data-view")===v);});
-    document.querySelectorAll(".view").forEach(function(x){x.classList.toggle("active",x.id==="view-"+v);});
-  };
-
-  function showConnection(msg){
-    var p=document.getElementById("connectionPanel"), input=document.getElementById("accessKeyInput");
-    if(p)p.style.display="block";
-    if(input&&!input.value)input.value=localStorage.getItem(KEY)||"";
-    var st=document.getElementById("status");if(st){st.textContent="● "+msg;st.classList.add("error");}
-  }
-  function hideConnection(){var p=document.getElementById("connectionPanel");if(p)p.style.display="none";}
-
-  async function load(){
-    var st=document.getElementById("status");if(st){st.textContent="● Syncing ClickUp…";st.classList.remove("error");}
-    var key=localStorage.getItem(KEY);
-    if(!key){showConnection("Access key required");return;}
-    try{
-      var controller=new AbortController();
-      var timer=setTimeout(function(){controller.abort();},12000);
-      var response=await fetch(API_URL,{headers:{"X-Command-Center-Key":key},cache:"no-store",signal:controller.signal});
-      clearTimeout(timer);
-      var raw=await response.text(), data=null;
-      try{data=JSON.parse(raw);}catch(e){throw new Error("API returned non-JSON response (HTTP "+response.status+")");}
-      if(response.status===401){localStorage.removeItem(KEY);throw new Error("Access key rejected. Enter the current key.");}
-      if(!response.ok||!data.ok)throw new Error(data.error||("ClickUp API HTTP "+response.status));
-      DATA=data;hideConnection();if(st){st.textContent="● LIVE · ClickUp connected";st.classList.remove("error");}renderAll();
-      var diag=document.getElementById("bootDiag");if(diag)diag.textContent="FRONTEND LOADED · CLICKUP API CONNECTED · dashboard rendered";
-    }catch(e){showConnection(e.name==="AbortError"?"ClickUp request timed out after 12 seconds":e.message);}
-  }
-
-  async function completeTask(id){
-    var key=localStorage.getItem(KEY);if(!key){showConnection("Access key required");return;}
-    try{
-      var r=await fetch(OPERATOR_URL,{method:"POST",headers:{"Content-Type":"application/json","X-Command-Center-Key":key},body:JSON.stringify({mode:"execute",command:"complete "+id,confirm:true})});
-      var d=await r.json();if(!r.ok||d.ok===false)throw new Error(d.error||"Could not update ClickUp");await load();
-    }catch(e){alert("ClickUp update failed: "+e.message);}
-  }
-
-  async function runCommand(){
-    var input=document.getElementById("commandInput"),el=document.getElementById("commandResult"),q=input&&input.value.trim();
-    if(!q)return;
-    el.innerHTML="<strong>Operator:</strong> planning…";el.classList.add("show");
-    try{
-      var key=localStorage.getItem(KEY);if(!key)throw new Error("Access key required");
-      var r=await fetch(OPERATOR_URL,{method:"POST",headers:{"Content-Type":"application/json","X-Command-Center-Key":key},body:JSON.stringify({mode:"plan",command:q})});
-      var d=await r.json();if(!r.ok||d.ok===false)throw new Error(d.error||"Operator error");
-      var html="<strong>Operator:</strong> "+esc(d.summary||"No action proposed.");
-      if(d.needsConfirmation)html+='<div class="action"><button class="btn primary" id="confirmCommand">CONFIRM & EXECUTE</button><button class="btn" id="cancelCommand">CANCEL</button></div>';
-      el.innerHTML=html;
-      if(d.needsConfirmation){document.getElementById("confirmCommand").onclick=function(){executeCommand(q);};document.getElementById("cancelCommand").onclick=function(){el.classList.remove("show");};}
-    }catch(e){el.innerHTML="<strong>Operator error:</strong> "+esc(e.message);}
-  }
-  async function executeCommand(q){
-    var el=document.getElementById("commandResult");el.innerHTML="<strong>Operator:</strong> executing in ClickUp…";
-    try{
-      var key=localStorage.getItem(KEY),r=await fetch(OPERATOR_URL,{method:"POST",headers:{"Content-Type":"application/json","X-Command-Center-Key":key},body:JSON.stringify({mode:"execute",command:q,confirm:true})}),d=await r.json();
-      if(!r.ok||d.ok===false)throw new Error(d.error||"Execution failed");
-      el.innerHTML="<strong>Done:</strong> "+esc(d.message||"ClickUp updated.");document.getElementById("commandInput").value="";await load();
-    }catch(e){el.innerHTML="<strong>Execution error:</strong> "+esc(e.message);}
-  }
-
-  document.querySelectorAll(".nav button").forEach(function(b){b.onclick=function(){switchView(b.getAttribute("data-view"));};});
-  var cb=document.getElementById("commandBtn");if(cb)cb.onclick=runCommand;
-  var connect=document.getElementById("connectBtn");if(connect)connect.onclick=function(){var v=document.getElementById("accessKeyInput").value.trim();if(!v){showConnection("Access key required");return;}localStorage.setItem(KEY,v);load();};
-  var retry=document.getElementById("retryBtn");if(retry)retry.onclick=function(){load();};
-  var ak=document.getElementById("accessKeyInput");if(ak)ak.addEventListener("keydown",function(e){if(e.key==="Enter")connect.click();});
-  var ci=document.getElementById("commandInput");if(ci)ci.addEventListener("keydown",function(e){if(e.key==="Enter")runCommand();});
-  document.addEventListener("click",function(e){
-    var slot=e.target.closest&&e.target.closest("[data-slot-action]");
-    if(slot){var i=Number(slot.getAttribute("data-slot-action"));setSlot(i,slotState(i)==="completed"?"planned":"completed");return;}
-    var task=e.target.closest&&e.target.closest("[data-task-action]");
-    if(task)completeTask(task.getAttribute("data-task-action"));
-  });
-
-  renderClock();setInterval(renderClock,1000);load();setInterval(load,60000);
+"use strict";
+var TZ="Asia/Karachi",API="/api/command-center",OP="/api/operator",KEY="ali_command_center_access_key";
+var DATA={lists:{}};
+var QA=[
+["QA-01","فاتحہ 1تا 3 ضمائر منفصلہ مذکر"],["QA-02","فاتحہ 4 تا 5 واحد جمع مذکر"],["QA-03","فاتحہ 6 ,7 ضمائر منفصلہ مونث"],["QA-04","تسبیحات واحد جمع مونث"],["QA-05","تسبیحات جمع مونث"],["QA-06","دعائیں واحد جمع مذکر"],["QA-07","دعائیں واحد جمع مونث"],["QA-08","قرآنی الفاظ"],["QA-09","اسماء"],["QA-10","افعال"],["QA-11","حروف"],["QA-12","ترجمہ و مفہوم"],["QA-13","مختصر قواعد"],["QA-14","تلاوت و تلفظ"],["QA-15","روزمرہ عربی"],["QA-16","مکمل جائزہ"]
+];
+var LINKS=[
+"https://drive.google.com/open?id=1UEyy3ahDAkg0it-xdWPFhpbozfCxMYC3&usp=drive_copy","https://drive.google.com/open?id=1yLjYBGGnkmX5NuEsG7IyFhz_-biIlZHa&usp=drive_copy","https://drive.google.com/open?id=1i-N8VNzTv0unZ8XUeXqz4c4-4fJlRhDp&usp=drive_copy","https://drive.google.com/open?id=1N-6GvIitbpL4fKAMY1PXnIwTz7BEIBpm&usp=drive_copy","https://drive.google.com/open?id=1vpYLF-6hHgkfDjEjKA1uhjlIoS5YSIB&usp=drive_copy","https://drive.google.com/open?id=1BznQ1BHagSIyyRmkAsoWOiaNV8uFg1Ye&usp=drive_copy","https://drive.google.com/open?id=1A1heiQC-iWWrSRgcEPvL41HViGtr8bi1&usp=drive_copy","https://drive.google.com/open?id=19_b368XhQGi79r2WxJq3ElIGMG3xELc3&usp=drive_copy","https://drive.google.com/open?id=1-ZTY1xHF20cuxbUINFYZwtyaApj_QruN&usp=drive_copy","https://drive.google.com/open?id=1MP_JFMdxFCLMqLIzddJXbD0yU0YXgeGy&usp=drive_copy","https://drive.google.com/open?id=1NuSp2-Q_ui_qtgAoLZ1S1LxUb5yc7C_N&usp=drive_copy","https://drive.google.com/open?id=1WGd5UGwD_AzU7qMDpXkEuMMCuSwBN8MH&usp=drive_copy","https://drive.google.com/open?id=1E7EzuM3uQPyMTs9mVP3P1FKRtohXXRcj&usp=drive_copy","https://drive.google.com/open?id=1wwcO98DKjIXVjbCZw-wBTgUTwEilgSMd&usp=drive_copy","https://drive.google.com/open?id=1RVWdwhthwh5VFIZhjDBMyme5ET2p-OduUH&usp=drive_copy","https://drive.google.com/open?id=1bnJ32PVx2DB-_0MfeNcT2seSAhs_dzDp&usp=drive_copy"
+];
+var SCHEDULE=[
+["03:00","03:30","Wake up + refresh"],["03:30","04:00","Tahajjud + morning preparation"],["04:00","06:30","Deep Work — today’s highest priority"],["06:30","07:00","Fajr + breakfast + bath"],["07:00","07:30","Qur’an / Tafseer audio"],["07:30","08:00","Daily Quran & Arabic QA lesson / revision"],["08:00","13:00","Office work"],["13:00","13:30","Zuhr + lunch"],["13:30","15:30","One scholarship application"],["15:30","16:15","Travel home"],["16:15","18:00","House tasks + rest + Asr"],["18:15","19:00","Maghrib + exercise"],["19:00","21:00","Current priority / career / growth"],["21:00","03:00","Sleep"]
+];
+function el(id){return document.getElementById(id)}
+function esc(v){return String(v==null?"":v).replace(/[&<>"]/g,function(m){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]})}
+function parts(){var a=new Intl.DateTimeFormat("en-CA",{timeZone:TZ,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false}).formatToParts(new Date()),o={};a.forEach(function(x){if(x.type!=="literal")o[x.type]=x.value});return o}
+function dateKey(){var p=parts();return p.year+"-"+p.month+"-"+p.day}
+function mins(){var p=parts();return Number(p.hour)*60+Number(p.minute)}
+function toMin(s){var a=s.split(":");return Number(a[0])*60+Number(a[1])}
+function currentSlot(){var m=mins();for(var i=0;i<SCHEDULE.length;i++){var s=toMin(SCHEDULE[i][0]),e=toMin(SCHEDULE[i][1]);if(e<=s?(m>=s||m<e):(m>=s&&m<e))return i}return -1}
+function status(t){return String(t&&t.status&&t.status.status||"active").toLowerCase()}
+function active(t){return ["completed","closed","done","archived"].indexOf(status(t))<0}
+function overdue(t){return active(t)&&t.due_date&&Number(t.due_date)<Date.now()}
+function tasks(k){return DATA.lists&&DATA.lists[k]&&Array.isArray(DATA.lists[k].tasks)?DATA.lists[k].tasks.filter(active):[]}
+function field(t,n){var f=t.custom_fields||[];for(var i=0;i<f.length;i++)if(String(f[i].name||"").toLowerCase()===n.toLowerCase())return f[i];return null}
+function fieldValue(t,n){var f=field(t,n);if(!f)return "";var o=f.type_config&&f.type_config.options||[];for(var i=0;i<o.length;i++)if(String(o[i].id)===String(f.value)||String(o[i].orderindex)===String(f.value))return String(o[i].name||"");return String(f.value||"")}
+function amount(t){var f=field(t,"Amount");return Number(f&&f.value||0)||0}
+function money(n){return "PKR "+Number(n||0).toLocaleString("en-PK")}
+function logKey(){return "ali_command_center_schedule_"+dateKey()}
+function getLog(){try{return JSON.parse(localStorage.getItem(logKey())||"{}")}catch(e){return {}}}
+function slotState(i){return getLog()[i]&&getLog()[i].status||"planned"}
+function setSlot(i){var l=getLog();l[i]={status:slotState(i)==="completed"?"planned":"completed",updatedAt:new Date().toISOString()};localStorage.setItem(logKey(),JSON.stringify(l));render()}
+function qa(){try{return JSON.parse(localStorage.getItem("ali_command_center_qa_progress_v1")||"null")||{index:0,completedOn:null}}catch(e){return {index:0,completedOn:null}}}
+function openQA(){var q=qa();window.open(LINKS[Math.min(q.index,15)],"_blank","noopener")}
+function completeQA(){var q=qa();if(q.completedOn===dateKey())return;q.index=Math.min(16,q.index+1);q.completedOn=dateKey();localStorage.setItem("ali_command_center_qa_progress_v1",JSON.stringify(q));render()}
+function taskButton(t){return '<button class="btn" data-task-action="'+esc(t.id)+'">DONE</button>'}
+function cardTask(t){return '<div class="row"><div><div class="name">'+esc(t.name)+'</div><div class="meta">'+esc(status(t))+(overdue(t)?" · OVERDUE":"")+'</div></div><div style="display:flex;align-items:center;gap:6px"><span class="pill '+(overdue(t)?"red":"")+'">'+esc(status(t))+'</span>'+taskButton(t)+'</div></div>'}
+function renderClock(){try{var d=new Date();if(el("clock"))el("clock").textContent=new Intl.DateTimeFormat("en-PK",{timeZone:TZ,hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:true}).format(d);if(el("date"))el("date").textContent=new Intl.DateTimeFormat("en-PK",{timeZone:TZ,weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(d)+" · PKT"}catch(e){}}
+function render(){
+var today=tasks("today"),week=tasks("week"),waiting=tasks("waiting"),moneyTasks=tasks("money"),career=tasks("career"),later=tasks("later"),attention=today.concat(week).concat(waiting).filter(overdue),rec=0,pay=0;
+moneyTasks.forEach(function(t){var p=fieldValue(t,"Payment Status").toLowerCase();if(p.indexOf("receivable")>=0)rec+=amount(t);if(p.indexOf("payable")>=0)pay+=amount(t)});
+var q=qa(),ci=currentSlot(),completed=q.completedOn===dateKey()?Math.max(0,q.index-1):q.index;
+if(el("kpis"))el("kpis").innerHTML=[["TODAY",today.length,"active tasks"],["ATTENTION",attention.length,"overdue items"],["WAITING",waiting.length,"active items"],["CAREER",career.length,"active opportunities"]].map(function(x){return '<div class="kpi"><div class="kpi-label">'+x[0]+'</div><div class="kpi-value">'+x[1]+'</div><div class="kpi-note">'+x[2]+'</div></div>'}).join("");
+if(el("nowCard"))el("nowCard").innerHTML='<div class="eyebrow">WHAT MATTERS NOW</div><div class="hero-title">'+esc(today[0]&&today[0].name||"No active TODAY task")+'</div><div class="hero-meta">'+(today[0]?"Live ClickUp TODAY priority.":"No active TODAY task.")+'</div><div class="action"><button class="btn primary" data-view-action="today">OPEN TODAY</button><button class="btn" data-focus-command="1">COMMAND</button></div>';
+if(el("todayCount"))el("todayCount").textContent=today.length+" active";
+if(el("todayList"))el("todayList").innerHTML=today.slice(0,8).map(cardTask).join("")||'<div class="empty">No active TODAY tasks.</div>';
+if(el("timeline"))el("timeline").innerHTML=SCHEDULE.map(function(s,i){var st=slotState(i);return '<div class="slot '+(i===ci?"now":"")+'"><span class="slot-time">'+s[0]+"–"+s[1]+'</span><span>'+esc(s[2])+'</span><span class="slot-state">'+(i===ci?"● NOW":st.toUpperCase())+' <button class="btn" data-slot-action="'+i+'">'+(st==="completed"?"UNDO":"COMPLETE")+"</button></span></div>"}).join("");
+if(el("progressText"))el("progressText").textContent=completed+"/14 planned blocks completed";
+if(el("moneySnapshot"))el("moneySnapshot").innerHTML='<div class="row"><div><div class="name">Receivable</div><div class="meta">Expected money, not cash</div></div><strong>'+money(rec)+'</strong></div><div class="row"><div><div class="name">Payable</div><div class="meta">Outstanding obligation</div></div><strong>'+money(pay)+'</strong></div><div class="row"><div><div class="name">Confirmed cash</div><div class="meta">Current confirmed ledger</div></div><strong>PKR 3,400</strong></div>';
+if(el("waitingSnapshot"))el("waitingSnapshot").innerHTML=waiting.slice(0,5).map(cardTask).join("")||'<div class="empty">Nothing waiting.</div>';
+if(el("careerSnapshot"))el("careerSnapshot").innerHTML=career.slice(0,5).map(cardTask).join("")||'<div class="empty">No active career opportunities.</div>';
+if(el("scholarshipSnapshot"))el("scholarshipSnapshot").innerHTML='<div class="queue-item"><div class="queue-top"><div class="queue-name">ACTIVE TARGET</div><span class="pill purple">ONE AT A TIME</span></div><div class="meta">UNSW International Scholarships · 30 Oct 2026</div><div class="meta">Next: verify eligibility, complete required steps, submit.</div></div><div class="meta" style="margin-top:8px">Next queue: Open Doors Russia · 1 Nov 2026</div>';
+if(el("todayFull"))el("todayFull").innerHTML=today.concat(attention).filter(function(t,i,a){return a.findIndex(function(x){return x.id===t.id})===i}).map(cardTask).join("")||'<div class="empty">No active TODAY items.</div>';
+if(el("moneyFull"))el("moneyFull").innerHTML=moneyTasks.map(function(t){return '<div class="queue-item"><div class="queue-top"><div class="queue-name">'+esc(t.name)+'</div><strong>'+money(amount(t))+'</strong></div><div class="meta">'+esc(fieldValue(t,"Payment Status")||"Payment status not set")+'</div></div>'}).join("")||'<div class="empty">No active money items.</div>';
+if(el("waitingFull"))el("waitingFull").innerHTML=waiting.map(cardTask).join("")||'<div class="empty">Nothing waiting.</div>';
+if(el("careerFull"))el("careerFull").innerHTML=career.map(cardTask).join("")||'<div class="empty">No active career opportunities.</div>';
+if(el("scholarshipFull"))el("scholarshipFull").innerHTML='<div class="queue-item"><div class="queue-top"><div class="queue-name">🔴 ACTIVE — UNSW International Scholarships</div><span class="pill red">30 OCT 2026</span></div><div class="meta">Verify eligibility → complete admission/scholarship steps → submit.</div></div><div class="queue-item"><div class="queue-top"><div class="queue-name">🔴 NEXT — Open Doors Russia</div><span class="pill red">1 NOV 2026</span></div></div><div class="queue-item"><div class="queue-top"><div class="queue-name">🟠 UPCOMING — Friedrich Ebert Foundation</div><span class="pill amber">30 NOV 2026</span></div></div><div class="queue-item"><div class="queue-top"><div class="queue-name">🟡 FUTURE — Oxford Reach Oxford / Simon & June Li</div><span class="pill">26 JAN 2027</span></div><div class="meta">Requires Oxford admission/offer.</div></div>';
+if(el("learningFull"))el("learningFull").innerHTML='<div class="queue-item"><div class="queue-top"><div class="queue-name">'+QA[Math.min(q.index,15)][0]+" — "+QA[Math.min(q.index,15)][1]+'</div><span class="pill blue">'+completed+" / 16</span></div><div class="meta">One lesson per day. '+(q.completedOn===dateKey()?"Completed today — next lesson unlocks tomorrow.":"Today's target is ready.")+'</div><div class="progress" style="margin-top:9px"><i style="width:'+(completed/16*100)+'%"></i></div><div class="action"><button class="btn" data-qa-open="1">OPEN TODAY’S PDF</button><button class="btn primary" data-qa-complete="1">'+(q.completedOn===dateKey()?"COMPLETED TODAY":"MARK TODAY COMPLETE")+"</button></div></div>";
+if(el("growthFull"))el("growthFull").innerHTML='<div class="queue-item"><div class="queue-name">Personal Branding + Home Services</div><div class="meta">One growth project. It must not displace higher priorities.</div></div>';
+if(el("reviewFull"))el("reviewFull").innerHTML=[["Active today",today.length],["Overdue",attention.length],["Waiting",waiting.length],["Career pipeline",career.length],["Later / parked",later.length],["QA current",QA[Math.min(q.index,15)][0]]].map(function(x){return '<div class="row"><div class="name">'+x[0]+'</div><strong>'+x[1]+"</strong></div>"}).join("");
+}
+function showConnection(msg){var p=el("connectionPanel");if(p)p.style.display="block";if(msg&&el("nowCard"))el("nowCard").innerHTML='<div class="eyebrow">SYSTEM ALERT</div><div class="hero-title">ClickUp connection needs attention.</div><div class="hero-meta">'+esc(msg)+'</div><div class="action"><button class="btn primary" data-focus-key="1">ENTER ACCESS KEY</button></div>';if(el("accessKeyInput")&&!el("accessKeyInput").value)el("accessKeyInput").value=localStorage.getItem(KEY)||""}
+function hideConnection(){if(el("connectionPanel"))el("connectionPanel").style.display="none"}
+async function load(){
+var st=el("status");if(st){st.textContent="● Syncing ClickUp…";st.classList.remove("error")}
+var key=localStorage.getItem(KEY);
+if(!key){if(st){st.textContent="● Access key required";st.classList.add("error")}showConnection("No access key is stored in this browser.");return}
+var controller=new AbortController(),timer=setTimeout(function(){controller.abort()},12000);
+try{
+var r=await fetch(API,{headers:{"X-Command-Center-Key":key},cache:"no-store",signal:controller.signal}),txt=await r.text(),d;
+try{d=JSON.parse(txt)}catch(e){throw new Error("API returned non-JSON HTTP "+r.status+": "+txt.slice(0,180))}
+if(r.status===401){localStorage.removeItem(KEY);throw new Error("Access key rejected. Enter the correct key and reconnect.")}
+if(!r.ok||!d.ok)throw new Error(d.error||("API HTTP "+r.status));
+DATA=d;hideConnection();if(st){st.textContent="● LIVE · ClickUp connected";st.classList.remove("error")}render()
+}catch(e){if(st){st.textContent="● Connection error";st.classList.add("error")}showConnection(e.name==="AbortError"?"ClickUp API timed out after 12 seconds.":e.message)}
+finally{clearTimeout(timer)}
+}
+function switchView(v){document.querySelectorAll(".nav button").forEach(function(b){b.classList.toggle("active",b.getAttribute("data-view")===v)});document.querySelectorAll(".view").forEach(function(x){x.classList.toggle("active",x.id==="view-"+v)})}
+async function completeTask(id){
+var key=localStorage.getItem(KEY);if(!key){showConnection("Enter the Command Center access key first.");return}
+try{var r=await fetch(OP,{method:"POST",headers:{"Content-Type":"application/json","X-Command-Center-Key":key},body:JSON.stringify({mode:"execute",command:"complete "+id,confirm:true}),cache:"no-store"}),d=await r.json();if(!r.ok||d.ok===false)throw new Error(d.error||"Could not update ClickUp");await load()}catch(e){alert("ClickUp update failed: "+e.message)}
+}
+async function command(){
+var input=el("commandInput"),out=el("commandResult"),q=input&&input.value.trim();if(!q)return;out.classList.add("show");out.innerHTML="<strong>Operator:</strong> planning…";
+try{var key=localStorage.getItem(KEY);if(!key)throw new Error("Enter the Command Center access key first.");var r=await fetch(OP,{method:"POST",headers:{"Content-Type":"application/json","X-Command-Center-Key":key},body:JSON.stringify({mode:"plan",command:q}),cache:"no-store"}),d=await r.json();if(!r.ok||d.ok===false)throw new Error(d.error||"Operator error");out.innerHTML="<strong>Operator:</strong> "+esc(d.summary||"No action proposed.")+(d.needsConfirmation?'<div class="action"><button class="btn primary" data-confirm-command="1">CONFIRM & EXECUTE</button><button class="btn" data-cancel-command="1">CANCEL</button></div>':"");window.__pendingCommand=q}catch(e){out.innerHTML="<strong>Operator error:</strong> "+esc(e.message)}
+}
+async function executeCommand(){
+var q=window.__pendingCommand,out=el("commandResult");if(!q)return;out.innerHTML="<strong>Operator:</strong> executing in ClickUp…";
+try{var key=localStorage.getItem(KEY),r=await fetch(OP,{method:"POST",headers:{"Content-Type":"application/json","X-Command-Center-Key":key},body:JSON.stringify({mode:"execute",command:q,confirm:true}),cache:"no-store"}),d=await r.json();if(!r.ok||d.ok===false)throw new Error(d.error||"Execution failed");out.innerHTML="<strong>Done:</strong> "+esc(d.message||"ClickUp updated.");el("commandInput").value="";await load()}catch(e){out.innerHTML="<strong>Execution error:</strong> "+esc(e.message)}}
+document.addEventListener("click",function(e){
+var b=e.target.closest("button");if(!b)return;
+if(b.getAttribute("data-view-action"))return switchView(b.getAttribute("data-view-action"));
+if(b.getAttribute("data-focus-command"))return el("commandInput")&&el("commandInput").focus();
+if(b.getAttribute("data-focus-key"))return el("accessKeyInput")&&el("accessKeyInput").focus();
+if(b.getAttribute("data-slot-action"))return setSlot(Number(b.getAttribute("data-slot-action")));
+if(b.getAttribute("data-task-action"))return completeTask(b.getAttribute("data-task-action"));
+if(b.getAttribute("data-qa-open"))return openQA();
+if(b.getAttribute("data-qa-complete"))return completeQA();
+if(b.getAttribute("data-confirm-command"))return executeCommand();
+if(b.getAttribute("data-cancel-command")){el("commandResult").classList.remove("show");window.__pendingCommand="";return}
+});
+document.querySelectorAll(".nav button").forEach(function(b){b.addEventListener("click",function(){switchView(b.getAttribute("data-view"))})});
+if(el("commandBtn"))el("commandBtn").addEventListener("click",command);
+if(el("connectBtn"))el("connectBtn").addEventListener("click",function(){var v=el("accessKeyInput").value.trim();if(!v)return;localStorage.setItem(KEY,v);load()});
+if(el("retryBtn"))el("retryBtn").addEventListener("click",load);
+if(el("accessKeyInput"))el("accessKeyInput").addEventListener("keydown",function(e){if(e.key==="Enter")el("connectBtn").click()});
+if(el("commandInput"))el("commandInput").addEventListener("keydown",function(e){if(e.key==="Enter")command()});
+window.addEventListener("error",function(e){if(el("bootDiag"))el("bootDiag").textContent="FRONTEND ERROR · "+(e.message||"unknown JavaScript error")});
+window.addEventListener("unhandledrejection",function(e){if(el("bootDiag"))el("bootDiag").textContent="FRONTEND ERROR · "+(e.reason&&e.reason.message||String(e.reason))});
+if(el("bootDiag"))el("bootDiag").textContent="FRONTEND LOADED · MAIN APP BOOTED";
+renderClock();setInterval(renderClock,1000);load();setInterval(load,60000);
 })();
 </script>
-<script>
-const TZ="Asia/Karachi",API_URL="/api/command-center",OPERATOR_URL="/api/operator",KEY="ali_command_center_access_key";
-const QA=[
-["QA-01","فاتحہ 1تا 3 ضمائر منفصلہ مذکر"],["QA-02","فاتحہ 4 تا 5 واحد جمع مذکر"],["QA-03","فاتحہ 6 ,7 ضمائر منفصلہ مونث"],["QA-04","تسبیحات واحد جمع مونث"],["QA-05","التحیات،تشھد،متصلہ مذکر اور چھ سمتیں"],["QA-06","درور پاک،متصلہ مونث، چھ مشہور رشتے"],["QA-07","درود کے بعد کی دعائیں، سات حروف جر"],["QA-08","دو اہم دعائیں، حروف جرسے متعلق 4 اہم باتیں"],["QA-09","سورۃ الناس، زبر دینے والے حروف"],["QA-10","سورۃ الفلق، فعل ماضی مذکر"],["QA-11","سورۃ الاخلاص، فعل ماضی مونث"],["QA-12","سورۃ العصرِ، فعل مضارع مذکر"],["QA-13","سورۃ النصرِ، فعل مضارع مونث"],["QA-14","سورۃ الکافرون، امر و نہی"],["QA-15","دعاء قنوت، فاعل مفعول"],["QA-16","دعاء قنوت، چار ابواب کی مشق"]];
-const SCHEDULE=[["03:00","03:30","Wake up + refresh"],["03:30","04:00","Tahajjud + preparation"],["04:00","06:30","Deep Work — highest priority"],["06:30","07:00","Fajr + breakfast + bath"],["07:00","07:30","Qur'an / Tafseer"],["07:30","08:00","Quran & Arabic QA lesson"],["08:00","13:00","Office work"],["13:00","13:30","Zuhr + lunch"],["13:30","15:30","One scholarship application"],["15:30","16:15","Travel home"],["16:15","18:00","House tasks + rest + Asr"],["18:15","19:00","Maghrib + exercise"],["19:00","21:00","Current priority / career / growth"],["21:00","03:00","Sleep"]];
-let DATA={lists:{}},activeView="home";
-
-function esc(v){return String(v??"").replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[m]));}
-function parts(){return Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:TZ,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false}).formatToParts(new Date()).filter(x=>x.type!=="literal").map(x=>[x.type,x.value]));}
-function dateKey(){let p=parts();return p.year+"-"+p.month+"-"+p.day}
-function mins(){let p=parts();return +p.hour*60 + +p.minute}
-function dayDiff(s){if(!s)return null;return Math.round((new Date(s+"T00:00:00Z")-new Date(dateKey()+"T00:00:00Z"))/86400000)}
-function status(t){return String(t?.status?.status||"").toLowerCase()}
-function active(t){return !["completed","closed","done","archived"].includes(status(t))}
-function overdue(t){return active(t)&&t.due_date&&Number(t.due_date)<Date.now()}
-function field(t,n){return (t.custom_fields||[]).find(x=>String(x.name||"").toLowerCase()===n.toLowerCase())}
-function fieldValue(t,n){let f=field(t,n);if(!f)return "";let opts=f.type_config?.options||[];let o=opts.find(x=>String(x.id)===String(f.value)||String(x.orderindex)===String(f.value)||String(x.name).toLowerCase()===String(f.value).toLowerCase());return String(o?.name||f.value||"")}
-function amount(t){let f=field(t,"Amount");return Number(f?.value||0)||0}
-function money(n){return "PKR "+Number(n||0).toLocaleString("en-PK")}
-function tasks(k){return (DATA.lists[k]?.tasks||[]).filter(active)}
-function currentIndex(){let m=mins();for(let i=0;i<SCHEDULE.length;i++){let s=toMin(SCHEDULE[i][0]),e=toMin(SCHEDULE[i][1]);if(e<=s?m>=s||m<e:m>=s&&m<e)return i}return -1}
-function toMin(s){let [h,m]=s.split(":").map(Number);return h*60+m}
-function renderClock(){document.getElementById("clock").textContent=new Intl.DateTimeFormat("en-PK",{timeZone:TZ,hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:true}).format(new Date());document.getElementById("date").textContent=new Intl.DateTimeFormat("en-PK",{timeZone:TZ,weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(new Date())+" · PKT";let i=currentIndex();document.querySelectorAll(".slot").forEach((x,n)=>x.classList.toggle("now",n===i))}
-function qaProgress(){let x=JSON.parse(localStorage.getItem("ali_command_center_qa_progress_v1")||"null");return x||{index:0,completedOn:null}}
-function renderQA(){let q=qaProgress(), today=dateKey(), completed=q.completedOn===today?Math.max(q.index-1,0):q.index;return {current:QA[Math.min(q.index,15)],completed:Math.max(0,Math.min(16,completed)),locked:q.completedOn===today}}
-function taskButton(t){return '<button class="btn" data-task-action="'+esc(t.id)+'" data-task-status="completed">DONE</button>'}
-function cardTask(t){return '<div class="row"><div><div class="name">'+esc(t.name)+'</div><div class="meta">'+esc(status(t))+(overdue(t)?' · OVERDUE':'')+'</div></div><div style="display:flex;align-items:center;gap:6px"><span class="pill '+(overdue(t)?'red':'')+'">'+esc(status(t)||"active")+'</span>'+taskButton(t)+'</div></div>'}
-function renderAll(){
- const today=tasks("today"),week=tasks("week"),waiting=tasks("waiting"),moneyTasks=tasks("money"),career=tasks("career"),sch=tasks("week").filter(t=>/scholar|unsw|open doors|stipendium|fellow|grant/i.test(t.name+" "+(t.description||""))),later=tasks("later"),attention=[...today,...week,...waiting].filter(overdue);
- const rec=moneyTasks.filter(t=>fieldValue(t,"Payment Status").toLowerCase().includes("receivable")).reduce((a,t)=>a+amount(t),0);
- const pay=moneyTasks.filter(t=>fieldValue(t,"Payment Status").toLowerCase().includes("payable")).reduce((a,t)=>a+amount(t),0);
- const qa=renderQA(),ci=currentIndex();
- document.getElementById("kpis").innerHTML=[["TODAY",today.length,"active tasks"],["ATTENTION",attention.length,"overdue items"],["WAITING",waiting.length,"active items"],["CAREER",career.length,"active opportunities"]].map(x=>'<div class="kpi"><div class="kpi-label">'+x[0]+'</div><div class="kpi-value">'+x[1]+'</div><div class="kpi-note">'+x[2]+'</div></div>').join("");
- const big=today.find(t=>/major priority|urgent|highest|priority/i.test(String(t.name)));
- document.getElementById("nowCard").innerHTML='<div class="eyebrow">WHAT MATTERS NOW</div><div class="hero-title">'+esc(big?.name||today[0]?.name||"No active TODAY task")+'</div><div class="hero-meta">'+(big?"Highest-priority item from the live TODAY list.":"The system has no active TODAY task to elevate.")+'</div><div class="action"><button class="btn primary" onclick="switchView(\'today\')">OPEN TODAY</button><button class="btn" onclick="document.getElementById(\'commandInput\').focus()">COMMAND</button></div>';
- document.getElementById("todayCount").textContent=today.length+" active";
- document.getElementById("todayList").innerHTML=today.slice(0,6).map(cardTask).join("")||'<div class="empty">No active TODAY tasks.</div>';
- document.getElementById("timeline").innerHTML=SCHEDULE.map((s,i)=>{const st=slotState(i);return '<div class="slot '+(i===ci?"now":"")+'"><span class="slot-time">'+s[0]+"–"+s[1]+'</span><span>'+esc(s[2])+'</span><span class="slot-state">'+(i===ci?"● NOW":st.toUpperCase())+' <button class="btn" style="padding:4px 7px;margin-left:5px" data-slot-action="'+i+'">'+(st==="completed"?"UNDO":"COMPLETE")+'</button></span></div>'}).join("");
- document.getElementById("progressText").textContent="PKT · current block highlighted";
- document.getElementById("moneySnapshot").innerHTML='<div class="row"><div><div class="name">Receivable</div><div class="meta">Expected money, not cash</div></div><strong style="color:var(--amber)">'+money(rec)+'</strong></div><div class="row"><div><div class="name">Payable</div><div class="meta">Outstanding obligation</div></div><strong style="color:var(--red)">'+money(pay)+'</strong></div><div class="row"><div><div class="name">Confirmed cash</div><div class="meta">Current confirmed ledger</div></div><strong>PKR 3,400*</strong></div>';
- document.getElementById("waitingSnapshot").innerHTML=waiting.slice(0,4).map(cardTask).join("")||'<div class="empty">Nothing waiting.</div>';
- document.getElementById("scholarshipSnapshot").innerHTML='<div class="queue-item"><div class="queue-top"><div class="queue-name">ACTIVE TARGET</div><span class="pill purple">ONE AT A TIME</span></div><div class="meta">UNSW International Scholarships · 30 Oct 2026</div><div class="meta">Next: verify exact eligibility, then complete required steps and submit.</div></div><div class="meta" style="margin-top:8px">Next queue: Open Doors Russia · 1 Nov 2026</div>';
- document.getElementById("careerSnapshot").innerHTML=career.slice(0,4).map(cardTask).join("")||'<div class="empty">No active career opportunities.</div>';
- document.getElementById("todayFull").innerHTML=[...today,...attention].filter((t,i,a)=>a.findIndex(x=>x.id===t.id)===i).map(cardTask).join("")||'<div class="empty">No active TODAY items.</div>';
- document.getElementById("moneyFull").innerHTML=moneyTasks.map(t=>'<div class="queue-item"><div class="queue-top"><div class="queue-name">'+esc(t.name)+'</div><strong>'+money(amount(t))+'</strong></div><div class="meta">'+esc(fieldValue(t,"Payment Status")||"Payment status not set")+'</div></div>').join("")||'<div class="empty">No active money items.</div>';
- document.getElementById("waitingFull").innerHTML=waiting.map(cardTask).join("")||'<div class="empty">Nothing waiting.</div>';
- document.getElementById("scholarshipFull").innerHTML='<div class="queue-item"><div class="queue-top"><div class="queue-name">🔴 ACTIVE — UNSW International Scholarships</div><span class="pill red">30 OCT 2026</span></div><div class="meta">Verify eligibility → complete admission/scholarship steps → submit. Do not move until submitted or formally ruled ineligible.</div></div><div class="queue-item"><div class="queue-top"><div class="queue-name">🔴 NEXT — Open Doors Russia</div><span class="pill red">1 NOV 2026</span></div><div class="meta">Bachelor's track. Activate only after the current target is submitted/ineligible.</div></div><div class="queue-item"><div class="queue-top"><div class="queue-name">🟠 UPCOMING — Friedrich Ebert Foundation</div><span class="pill amber">30 NOV 2026</span></div></div><div class="queue-item"><div class="queue-top"><div class="queue-name">🟡 FUTURE — Oxford Reach Oxford / Simon & June Li</div><span class="pill">26 JAN 2027</span></div><div class="meta">Requires Oxford admission/offer.</div></div>';
- document.getElementById("careerFull").innerHTML=career.map(cardTask).join("")||'<div class="empty">No active career opportunities.</div>';
- document.getElementById("learningFull").innerHTML='<div class="queue-item"><div class="queue-top"><div class="queue-name">'+qa.current[0]+' — '+qa.current[1]+'</div><span class="pill blue">'+qa.completed+' / 16</span></div><div class="meta">One lesson per day. '+(qa.locked?"Completed today — next lesson unlocks tomorrow.":"Today's target is ready.")+'</div><div class="progress" style="margin-top:9px"><i style="width:'+(qa.completed/16*100)+'%"></i></div><div class="action"><button class="btn" onclick="openQALesson()">OPEN TODAY’S PDF</button><button class="btn primary" '+(qa.locked?'disabled':'')+' onclick="completeQALesson()">'+(qa.locked?"COMPLETED TODAY":"MARK TODAY COMPLETE")+'</button></div></div>';
- document.getElementById("growthFull").innerHTML='<div class="queue-item"><div class="queue-name">Personal Branding + Home Services</div><div class="meta">One growth project. It must not displace salary stability, money recovery, scholarship deadlines, family obligations or Quran/Islamic learning.</div></div>';
- const days=7,reviewItems=[["Active today",today.length],["Overdue",attention.length],["Waiting",waiting.length],["Career pipeline",career.length],["Later / parked",later.length],["QA current",qa.current[0]]];
- document.getElementById("reviewFull").innerHTML=reviewItems.map(x=>'<div class="row"><div class="name">'+x[0]+'</div><strong>'+x[1]+'</strong></div>').join("")+'<div class="queue-item" style="margin-top:8px"><div class="name">Diagnosis rule</div><div class="meta">The weekly review must measure actual completed/missed timetable blocks, recurring bottlenecks, money recovered/pending, scholarship progress and career movement. It must never invent completion.</div></div>';
-}
-function showConnection(message){
- const p=document.getElementById("connectionPanel"), input=document.getElementById("accessKeyInput");
- p.style.display="block"; if(message)document.getElementById("nowCard").innerHTML='<div class="eyebrow">SYSTEM ALERT</div><div class="hero-title">ClickUp connection needs attention.</div><div class="hero-meta">'+esc(message)+'</div><div class="action"><button class="btn primary" onclick="document.getElementById(\'accessKeyInput\').focus()">ENTER ACCESS KEY</button></div>';
- if(input && !input.value){input.value=localStorage.getItem(KEY)||""}
-}
-function hideConnection(){document.getElementById("connectionPanel").style.display="none"}
-async function load(){
- const st=document.getElementById("status");st.textContent="● Syncing ClickUp…";st.classList.remove("error");
- let key=localStorage.getItem(KEY);
- if(!key){st.textContent="● Access key required";st.classList.add("error");showConnection("No access key is stored in this browser.");return}
- try{let r=await fetch(API_URL,{headers:{"X-Command-Center-Key":key},cache:"no-store"});if(r.status===401){localStorage.removeItem(KEY);throw Error("Access key rejected. Enter the correct key and reconnect.")}if(!r.ok)throw Error("API HTTP "+r.status);let d=await r.json();if(!d.ok)throw Error(d.error||"API error");DATA=d;hideConnection();st.textContent="● LIVE · ClickUp connected";renderAll()}catch(e){st.textContent="● Connection error";st.classList.add("error");showConnection(e.message);document.getElementById("nowCard").innerHTML='<div class="eyebrow">SYSTEM ALERT</div><div class="hero-title">ClickUp data could not be loaded.</div><div class="hero-meta">'+esc(e.message)+'</div>'}}
-function switchView(v){activeView=v;document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.view===v));document.querySelectorAll(".view").forEach(x=>x.classList.toggle("active",x.id==="view-"+v))}
-document.querySelectorAll(".nav button").forEach(b=>b.onclick=()=>switchView(b.dataset.view));
-document.getElementById("commandBtn").onclick=runCommand;
-document.getElementById("connectBtn").onclick=()=>{const v=document.getElementById("accessKeyInput").value.trim();if(!v)return;localStorage.setItem(KEY,v);load()};
-document.getElementById("retryBtn").onclick=load;
-document.getElementById("accessKeyInput").addEventListener("keydown",e=>{if(e.key==="Enter")document.getElementById("connectBtn").click()});
-document.getElementById("commandInput").addEventListener("keydown",e=>{if(e.key==="Enter")runCommand()});
-document.addEventListener("click",async e=>{
-  const slot=e.target.closest("[data-slot-action]");
-  if(slot){const i=Number(slot.dataset.slotAction);setSlot(i,slotState(i)==="completed"?"planned":"completed");return}
-  const task=e.target.closest("[data-task-action]");
-  if(task){await completeTask(task.dataset.taskAction);return}
-});
-function scheduleKey(){return "ali_command_center_schedule_"+dateKey()}
-function scheduleLog(){try{return JSON.parse(localStorage.getItem(scheduleKey())||"{}")}catch{return {}}}
-function slotState(i){return scheduleLog()[i]?.status||"planned"}
-function setSlot(i,s){const l=scheduleLog();l[i]={status:s,updatedAt:new Date().toISOString()};localStorage.setItem(scheduleKey(),JSON.stringify(l));renderAll()}
-async function completeTask(id){
- const key=localStorage.getItem(KEY);if(!key){alert("Command Center access key is not set.");return}
- try{const r=await fetch(OPERATOR_URL,{method:"POST",headers:{"Content-Type":"application/json","X-Command-Center-Key":key},body:JSON.stringify({mode:"execute",command:"complete "+id,confirm:true})});const d=await r.json();if(!r.ok||d.ok===false)throw Error(d.error||"Could not update ClickUp");await load()}catch(e){alert("ClickUp update failed: "+e.message)}
-}
-function openQALesson(){const links=["https://drive.google.com/open?id=1UEyy3ahDAkg0it-xdWPFhpbozfCxMYC3&usp=drive_copy","https://drive.google.com/open?id=1yLjYBGGnkmX5NuEsG7IyFhz_-biIlZHa&usp=drive_copy","https://drive.google.com/open?id=1i-N8VNzTv0unZ8XUeXqz4c4-4fJlRhDp&usp=drive_copy","https://drive.google.com/open?id=1N-6GvIitbpL4fKAMY1PXnIwTz7BEIBpm&usp=drive_copy","https://drive.google.com/open?id=1vpYLF-6hHgkfDjEjKA1uhjlIoS5YSIB&usp=drive_copy","https://drive.google.com/open?id=1BznQ1BHagSIyyRmkAsoWOiaNV8uFg1Ye&usp=drive_copy","https://drive.google.com/open?id=1A1heiQC-iWWrSRgcEPvL41HViGtr8bi1&usp=drive_copy","https://drive.google.com/open?id=19_b368XhQGi79r2WxJq3ElIGMG3xELc3&usp=drive_copy","https://drive.google.com/open?id=1-ZTY1xHF20cuxbUINFYZwtyaApj_QruN&usp=drive_copy","https://drive.google.com/open?id=1MP_JFMdxFCLMqLIzddJXbD0yU0YXgeGy&usp=drive_copy","https://drive.google.com/open?id=1NuSp2-Q_ui_qtgAoLZ1S1LxUb5yc7C_N&usp=drive_copy","https://drive.google.com/open?id=1WGd5UGwD_AzU7qMDpXkEuMMCuSwBN8MH&usp=drive_copy","https://drive.google.com/open?id=1E7EzuM3uQPyMTs9mVP3P1FKRtohXXRcj&usp=drive_copy","https://drive.google.com/open?id=1wwcO98DKjIXVjbCZw-wBTgUTwEilgSMd&usp=drive_copy","https://drive.google.com/open?id=1RVWdwhthwh5VFIZhjDBMyme5ET2p-OduUH&usp=drive_copy","https://drive.google.com/open?id=1bnJ32PVx2DB-_0MfeNcT2seSAhs_dzDp&usp=drive_copy"];const q=qaProgress();window.open(links[Math.min(q.index,15)],"_blank","noopener");}
-function completeQALesson(){const q=qaProgress();if(q.completedOn===dateKey())return;q.index=Math.min(16,q.index+1);q.completedOn=dateKey();localStorage.setItem("ali_command_center_qa_progress_v1",JSON.stringify(q));renderAll()}
-let pendingCommand="";
-async function runCommand(){const q=document.getElementById("commandInput").value.trim();if(!q)return;pendingCommand=q;const el=document.getElementById("commandResult");el.innerHTML="<strong>Operator:</strong> planning…";el.classList.add("show");try{const key=localStorage.getItem(KEY);const r=await fetch(OPERATOR_URL,{method:"POST",headers:{"Content-Type":"application/json","X-Command-Center-Key":key},body:JSON.stringify({mode:"plan",command:q})});const d=await r.json();if(!r.ok||d.ok===false)throw Error(d.error||"Operator error");let html="<strong>Operator:</strong> "+esc(d.summary||"No action proposed.");if(d.needsConfirmation)html+='<div class="action"><button class="btn primary" id="confirmCommand">CONFIRM & EXECUTE</button><button class="btn" id="cancelCommand">CANCEL</button></div>';el.innerHTML=html;if(d.needsConfirmation){document.getElementById("confirmCommand").onclick=()=>executeCommand(q);document.getElementById("cancelCommand").onclick=()=>{el.classList.remove("show");pendingCommand=""}}}catch(e){el.innerHTML="<strong>Operator error:</strong> "+esc(e.message)}} 
-async function executeCommand(q){const el=document.getElementById("commandResult");el.innerHTML="<strong>Operator:</strong> executing in ClickUp…";try{const key=localStorage.getItem(KEY);const r=await fetch(OPERATOR_URL,{method:"POST",headers:{"Content-Type":"application/json","X-Command-Center-Key":key},body:JSON.stringify({mode:"execute",command:q,confirm:true})});const d=await r.json();if(!r.ok||d.ok===false)throw Error(d.error||"Execution failed");el.innerHTML="<strong>Done:</strong> "+esc(d.message||"ClickUp updated.");document.getElementById("commandInput").value="";await load()}catch(e){el.innerHTML="<strong>Execution error:</strong> "+esc(e.message)}}
-renderClock();load();setInterval(renderClock,1000);setInterval(load,60000);
-</script>
-</body>
-</html>
