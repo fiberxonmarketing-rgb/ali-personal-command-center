@@ -735,6 +735,24 @@
 
 
   const API_URL = "/api/command-center";
+  const ACCESS_KEY_STORAGE = "ali_command_center_access_key";
+
+  function getAccessKey() {
+    let key = localStorage.getItem(ACCESS_KEY_STORAGE);
+
+    if (!key) {
+      key = window.prompt(
+        "ALI Personal Command Center\n\nEnter your private access key:"
+      );
+
+      if (key) {
+        key = key.trim();
+        localStorage.setItem(ACCESS_KEY_STORAGE, key);
+      }
+    }
+
+    return key;
+  }
 
 
   /* -----------------------------
@@ -1179,12 +1197,21 @@
       );
 
 
+      const accessKey = getAccessKey();
+
+      if (!accessKey) {
+        throw new Error("Access key required.");
+      }
+
       const response =
         await fetch(
           API_URL,
           {
             method: "GET",
-            cache: "no-store"
+            cache: "no-store",
+            headers: {
+              "X-Command-Center-Key": accessKey
+            }
           }
         );
 
