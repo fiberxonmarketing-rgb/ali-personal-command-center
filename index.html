@@ -104,6 +104,36 @@ main{max-width:1500px;width:100%;margin:auto;padding:22px 28px 40px}.top{display
   bootClock(); setInterval(bootClock,1000);
 })();
 </script>
+<div id="bootDiag" style="position:fixed;left:10px;bottom:10px;z-index:9999;background:#111923;border:1px solid #2c3a4a;color:#edf1f5;padding:8px 10px;border-radius:7px;font:10px system-ui">FRONTEND LOADED · JAVASCRIPT BOOT: checking…</div>
+<script>
+(function(){
+  var d=document.getElementById("bootDiag");
+  function msg(s){if(d)d.textContent="FRONTEND LOADED · "+s}
+  try{
+    msg("JAVASCRIPT BOOT: fallback active");
+    var b=document.getElementById("connectBtn"), r=document.getElementById("retryBtn"), i=document.getElementById("accessKeyInput");
+    function connect(){
+      var v=i&&i.value.trim();
+      if(!v){msg("ACCESS KEY: NOT SET"); return;}
+      localStorage.setItem("ali_command_center_access_key",v);
+      msg("ACCESS KEY: PRESENT · loading ClickUp…");
+      fetch("/api/command-center",{headers:{"X-Command-Center-Key":v},cache:"no-store"}).then(function(x){
+        return x.json().then(function(j){return {status:x.status,data:j}})
+      }).then(function(x){
+        if(x.status===401){msg("ACCESS KEY: REJECTED");return}
+        if(!x.data||!x.data.ok){msg("CLICKUP API: ERROR");return}
+        msg("CLICKUP API: CONNECTED");
+        location.reload();
+      }).catch(function(){msg("CLICKUP API: CONNECTION ERROR")});
+    }
+    if(b)b.onclick=connect;
+    if(r)r.onclick=function(){location.reload()};
+    if(i)i.addEventListener("keydown",function(e){if(e.key==="Enter")connect()});
+    document.querySelectorAll(".nav button").forEach(function(x){x.addEventListener("click",function(){var v=x.getAttribute("data-view");document.querySelectorAll(".view").forEach(function(y){y.classList.toggle("active",y.id==="view-"+v)});document.querySelectorAll(".nav button").forEach(function(y){y.classList.toggle("active",y===x)})})});
+    msg("JAVASCRIPT BOOT: fallback active · buttons enabled");
+  }catch(e){msg("JAVASCRIPT BOOT: fallback error")}
+})();
+</script>
 <script>
 const TZ="Asia/Karachi",API_URL="/api/command-center",OPERATOR_URL="/api/operator",KEY="ali_command_center_access_key";
 const QA=[
