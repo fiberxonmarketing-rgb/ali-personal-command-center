@@ -106,60 +106,130 @@ main{max-width:1500px;width:100%;margin:auto;padding:22px 28px 40px}.top{display
 </script><script>
 (function(){
 "use strict";
-const API="/api/command-center",OP="/api/operator",KEY="ali_command_center_access_key",TZ="Asia/Karachi";
-let DATA={lists:{}};
+const API="/api/command-center",OP="/api/operator",KEY="ali_command_center_access_key",TZ="Asia/Karachi",LOG="ali_command_center_actions_v2";
+let DATA={lists:{}}, pendingCommand="";
+const SCHEDULE=[
+["03:00","03:30","Wake up + refresh"],["03:30","04:00","Tahajjud + morning preparation"],
+["04:00","06:30","Deep Work — today's highest priority"],["06:30","07:00","Fajr + breakfast + bath"],
+["07:00","07:30","Qur'an / Tafseer audio"],["07:30","08:00","Daily Quran & Arabic QA lesson / revision"],
+["08:00","13:00","Office work"],["13:00","13:30","Zuhr + lunch"],
+["13:30","15:30","One scholarship application"],["15:30","16:15","Travel home"],
+["16:15","18:00","House tasks + rest + Asr"],["18:15","19:00","Maghrib + exercise"],
+["19:00","21:00","Current priority / Huvard / career docs / growth project"],["21:00","03:00","Sleep"]
+];
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const active=t=>!["completed","closed","done","archived"].includes(String(t?.status?.status||"").toLowerCase());
 const tasks=k=>Array.isArray(DATA.lists?.[k]?.tasks)?DATA.lists[k].tasks.filter(active):[];
+const allTasks=()=>Object.values(DATA.lists||{}).flatMap(x=>x.tasks||[]);
 const field=(t,n)=>(t.custom_fields||[]).find(f=>String(f.name||"").toLowerCase()===n.toLowerCase());
 const amount=t=>Number(field(t,"Amount")?.value||0)||0;
 const payment=t=>String(field(t,"Payment Status")?.value||"");
-function clock(){const d=new Date();$("clock").textContent=new Intl.DateTimeFormat("en-PK",{timeZone:TZ,hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:true}).format(d);$("date").textContent=new Intl.DateTimeFormat("en-PK",{timeZone:TZ,weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(d)+" · PKT"}
-function card(t){return `<div class="row"><div><div class="name">${esc(t.name)}</div><div class="meta">${esc(t.status?.status||"active")}</div></div><button class="btn" data-done="${esc(t.id)}">DONE</button></div>`}
+const status=t=>String(t?.status?.status||"active");
+const priority=t=>t?.priority?.priority?String(t.priority.priority):"normal";
+const due=t=>t?.due_date?new Date(Number(t.due_date)):null;
+function nowPK(){return new Date(new Date().toLocaleString("en-US",{timeZone:TZ}));}
+function clock(){const d=new Date();$("clock").textContent=new Intl.DateTimeFormat("en-PK",{timeZone:TZ,hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:true}).format(d);$("date").textContent=new Intl.DateTimeFormat("en-PK",{timeZone:TZ,weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(d)+" · PKT";renderSchedule();}
+function dueState(t){
+ const d=due(t); if(!d)return "";
+ const n=nowPK(),x=new Date(d); x.setHours(0,0,0,0); n.setHours(0,0,0,0);
+ const diff=Math.round((x-n)/86400000);
+ return diff<0?"OVERDUE":diff===0?"DUE TODAY":diff===1?"DUE TOMORROW":"DUE "+x.toLocaleDateString("en-PK",{day:"numeric",month:"short"});
+}
+function pill(t){
+ const ds=dueState(t), p=priority(t);
+ if(ds==="OVERDUE")return '<span class="pill red">OVERDUE</span>';
+ if(ds==="DUE TODAY")return '<span class="pill amber">DUE TODAY</span>';
+ if(p==="urgent")return '<span class="pill red">URGENT</span>';
+ if(p==="high")return '<span class="pill amber">HIGH</span>';
+ return ds?'<span class="pill blue">'+esc(ds)+'</span>':'';
+}
+function card(t){
+ return '<div class="row"><div style="min-width:0"><div class="name">'+esc(t.name)+'</div><div class="meta">'+esc(status(t))+(due(t)?" · "+esc(dueState(t)):"")+(priority(t)!=="normal"?" · "+esc(priority(t)):"")+'</div></div><div style="display:flex;align-items:center;gap:6px">'+pill(t)+'<button class="btn" data-done="'+esc(t.id)+'">DONE</button></div></div>';
+}
+function decision(){
+ const candidates=allTasks().filter(active).sort((a,b)=>{
+   const rank=x=>x==="urgent"?0:x==="high"?1:x==="normal"?2:3;
+   const pr=rank(String(a?.priority?.priority||"normal"))-rank(String(b?.priority?.priority||"normal"));
+   if(pr)return pr;
+   const ad=a.due_date?Number(a.due_date):Infinity,bd=b.due_date?Number(b.due_date):Infinity;
+   return ad-bd;
+ });
+ return candidates.find(t=>dueState(t)==="OVERDUE")||candidates.find(t=>dueState(t)==="DUE TODAY")||candidates[0]||null;
+}
+function renderSchedule(){
+ const wrap=$("timeline"),now=nowPK(),mins=now.getHours()*60+now.getMinutes();
+ let current=-1,next=-1;
+ SCHEDULE.forEach((s,i)=>{const [a,b]=s;const parse=x=>{const q=x.split(":").map(Number);return q[0]*60+q[1]};let am=parse(a),bm=parse(b);if(b==="03:00")bm=1440;if(a==="03:00"&&mins<180)am=0;if(a==="21:00"&&mins<180)am=1260;if(mins>=am&&mins<bm)current=i;if(current<0&&mins<am&&next<0)next=i;});
+ wrap.innerHTML=SCHEDULE.map((s,i)=>'<div class="slot '+(i===current?"now":"")+'"><div class="slot-time">'+s[0]+"–"+s[1]+'</div><div>'+esc(s[2])+'</div><div class="slot-state">'+(i===current?"NOW":i===next?"NEXT":"PLANNED")+"</div></div>").join("");
+ $("progressText").textContent=current>=0?"NOW: "+SCHEDULE[current][2]:"Schedule";
+}
 function render(){
-const today=tasks("today"),waiting=tasks("waiting"),money=tasks("money"),career=tasks("career"),later=tasks("later");
-$("kpis").innerHTML=`<div class="kpi"><div class="kpi-label">TODAY</div><div class="kpi-value">${today.length}</div><div class="kpi-note">active tasks</div></div><div class="kpi"><div class="kpi-label">WAITING</div><div class="kpi-value">${waiting.length}</div><div class="kpi-note">active items</div></div><div class="kpi"><div class="kpi-label">CAREER</div><div class="kpi-value">${career.length}</div><div class="kpi-note">active opportunities</div></div><div class="kpi"><div class="kpi-label">LATER</div><div class="kpi-value">${later.length}</div><div class="kpi-note">parked items</div></div>`;
-$("nowCard").innerHTML=`<div class="eyebrow">WHAT MATTERS NOW</div><div class="hero-title">${esc(today[0]?.name||"No active TODAY task")}</div><div class="hero-meta">Live ClickUp TODAY list.</div>`;
-$("todayCount").textContent=today.length+" active"; $("todayList").innerHTML=today.map(card).join("")||'<div class="empty">No active TODAY tasks.</div>';
-$("waitingSnapshot").innerHTML=waiting.slice(0,5).map(card).join("")||'<div class="empty">Nothing waiting.</div>';
-$("careerSnapshot").innerHTML=career.slice(0,5).map(card).join("")||'<div class="empty">No active career opportunities.</div>';
-let rec=0;money.forEach(t=>{if(payment(t).toLowerCase().includes("receivable"))rec+=amount(t)});
-$("moneySnapshot").innerHTML=`<div class="row"><div><div class="name">Receivable</div><div class="meta">Expected money, not cash</div></div><strong>PKR ${rec.toLocaleString("en-PK")}</strong></div><div class="row"><div><div class="name">Confirmed cash</div><div class="meta">Current confirmed ledger</div></div><strong>PKR 3,400</strong></div>`;
-$("scholarshipSnapshot").innerHTML='<div class="queue-item"><div class="queue-name">ACTIVE TARGET — UNSW International Scholarships</div><div class="meta">30 Oct 2026 · one application at a time</div></div><div class="meta">Next: Open Doors Russia · 1 Nov 2026</div>';
-$("todayFull").innerHTML=today.map(card).join("")||'<div class="empty">No active TODAY items.</div>';
-$("waitingFull").innerHTML=waiting.map(card).join("")||'<div class="empty">Nothing waiting.</div>';
-$("careerFull").innerHTML=career.map(card).join("")||'<div class="empty">No active career opportunities.</div>';
-$("moneyFull").innerHTML=money.map(t=>`<div class="queue-item"><div class="queue-name">${esc(t.name)}</div><div class="meta">PKR ${amount(t).toLocaleString("en-PK")} · ${esc(payment(t))}</div></div>`).join("")||'<div class="empty">No active money items.</div>';
-$("scholarshipFull").innerHTML='<div class="queue-item"><div class="queue-name">UNSW International Scholarships</div><div class="meta">30 Oct 2026</div></div><div class="queue-item"><div class="queue-name">Open Doors Russia</div><div class="meta">1 Nov 2026</div></div><div class="queue-item"><div class="queue-name">Friedrich Ebert Foundation</div><div class="meta">30 Nov 2026</div></div>';
-$("learningFull").innerHTML='<div class="queue-item"><div class="queue-name">QA-01 → QA-16</div><div class="meta">One lesson per day · no jumping ahead</div></div>';
-$("growthFull").innerHTML='<div class="queue-item"><div class="queue-name">Personal Branding + Home Services</div><div class="meta">One growth project. Higher priorities come first.</div></div>';
-$("reviewFull").innerHTML=`<div class="row"><div class="name">Active TODAY</div><strong>${today.length}</strong></div><div class="row"><div class="name">Waiting</div><strong>${waiting.length}</strong></div><div class="row"><div class="name">Career</div><strong>${career.length}</strong></div>`;
+ const today=tasks("today"),waiting=tasks("waiting"),money=tasks("money"),career=tasks("career"),later=tasks("later"),next=decision();
+ $("kpis").innerHTML='<div class="kpi"><div class="kpi-label">TODAY</div><div class="kpi-value">'+today.length+'</div><div class="kpi-note">active tasks</div></div><div class="kpi"><div class="kpi-label">OVERDUE</div><div class="kpi-value">'+allTasks().filter(t=>active(t)&&dueState(t)==="OVERDUE").length+'</div><div class="kpi-note">needs action</div></div><div class="kpi"><div class="kpi-label">WAITING</div><div class="kpi-value">'+waiting.length+'</div><div class="kpi-note">follow-up queue</div></div><div class="kpi"><div class="kpi-label">CAREER</div><div class="kpi-value">'+career.length+'</div><div class="kpi-note">active pipeline</div></div>';
+ $("nowCard").innerHTML='<div class="eyebrow">WHAT MATTERS NOW</div><div class="hero-title">'+esc(next?.name||"No active task")+'</div><div class="hero-meta">'+(next?esc(status(next))+" · "+esc(dueState(next)||"no due date")+" · "+esc(priority(next)):"ClickUp has no active tasks.")+'</div>'+(next?'<div class="action"><button class="btn primary" data-done="'+esc(next.id)+'">MARK DONE</button><button class="btn" data-focus="'+esc(next.id)+'">FOCUS</button></div>':"");
+ $("todayCount").textContent=today.length+" active"; $("todayList").innerHTML=today.map(card).join("")||'<div class="empty">No active TODAY tasks.</div>';
+ $("waitingSnapshot").innerHTML=waiting.slice(0,4).map(card).join("")||'<div class="empty">Nothing waiting.</div>';
+ $("careerSnapshot").innerHTML=career.slice(0,4).map(card).join("")||'<div class="empty">No active career opportunities.</div>';
+ let rec=0; money.forEach(t=>{if(/receivable|pending|unpaid|due/i.test(payment(t)))rec+=amount(t)});
+ $("moneySnapshot").innerHTML='<div class="row"><div><div class="name">Receivable</div><div class="meta">Expected money, not cash</div></div><strong>PKR '+rec.toLocaleString("en-PK")+'</strong></div><div class="row"><div><div class="name">Confirmed cash</div><div class="meta">Current confirmed ledger</div></div><strong>PKR 3,400</strong></div>';
+ $("scholarshipSnapshot").innerHTML='<div class="queue-item"><div class="queue-name">UNSW International Scholarships</div><div class="meta">30 Oct 2026 · nearest target</div></div><div class="meta">Next: Open Doors Russia · 1 Nov 2026</div>';
+ $("todayFull").innerHTML=today.map(card).join("")||'<div class="empty">No active TODAY items.</div>';
+ $("waitingFull").innerHTML=waiting.map(card).join("")||'<div class="empty">Nothing waiting.</div>';
+ $("careerFull").innerHTML=career.map(card).join("")||'<div class="empty">No active career opportunities.</div>';
+ $("moneyFull").innerHTML=money.map(t=>'<div class="queue-item"><div class="queue-name">'+esc(t.name)+'</div><div class="meta">PKR '+amount(t).toLocaleString("en-PK")+' · '+esc(payment(t))+'</div></div>').join("")||'<div class="empty">No active money items.</div>';
+ $("scholarshipFull").innerHTML='<div class="queue-item"><div class="queue-name">UNSW International Scholarships</div><div class="meta">30 Oct 2026 · first target</div></div><div class="queue-item"><div class="queue-name">Open Doors Russia</div><div class="meta">1 Nov 2026</div></div><div class="queue-item"><div class="queue-name">Friedrich Ebert Foundation</div><div class="meta">30 Nov 2026 · verify eligibility</div></div>';
+ $("learningFull").innerHTML='<div class="queue-item"><div class="queue-name">QA-01 → QA-16</div><div class="meta">One lesson per day · no jumping ahead</div></div>';
+ $("growthFull").innerHTML='<div class="queue-item"><div class="queue-name">Personal Branding + Home Services</div><div class="meta">One growth project. Higher priorities come first.</div></div>';
+ $("reviewFull").innerHTML='<div class="row"><div class="name">Active TODAY</div><strong>'+today.length+'</strong></div><div class="row"><div class="name">Overdue</div><strong>'+allTasks().filter(t=>active(t)&&dueState(t)==="OVERDUE").length+'</strong></div><div class="row"><div class="name">Waiting</div><strong>'+waiting.length+'</strong></div><div class="row"><div class="name">Receivable</div><strong>PKR '+rec.toLocaleString("en-PK")+'</strong></div>';
+ renderSchedule();
 }
-function connect(){
-const st=$("status"),key=localStorage.getItem(KEY);
-if(!key){st.textContent="● Access key required";st.classList.add("error");$("connectionPanel").style.display="block";return}
-st.textContent="● Syncing ClickUp…";st.classList.remove("error");
-const c=new AbortController(),timer=setTimeout(()=>c.abort(),12000);
-fetch(API,{headers:{"X-Command-Center-Key":key},cache:"no-store",signal:c.signal}).then(async r=>{const txt=await r.text();let d;try{d=JSON.parse(txt)}catch(e){throw Error("API returned non-JSON HTTP "+r.status)}if(r.status===401){localStorage.removeItem(KEY);throw Error("Access key rejected")}if(!r.ok||!d.ok)throw Error(d.error||("API HTTP "+r.status));return d}).then(d=>{DATA=d;$("connectionPanel").style.display="none";st.textContent="● LIVE · ClickUp connected";render()}).catch(e=>{st.textContent="● Connection error";st.classList.add("error");$("connectionPanel").style.display="block";$("nowCard").innerHTML=`<div class="eyebrow">SYSTEM ALERT</div><div class="hero-title">ClickUp connection needs attention.</div><div class="hero-meta">${esc(e.name==="AbortError"?"ClickUp API timed out after 12 seconds.":e.message)}</div>`}).finally(()=>clearTimeout(timer));
+function showResult(html,ok){const o=$("commandResult");o.classList.add("show");o.innerHTML='<strong>Operator:</strong> '+html+(ok===false?'<div class="meta" style="color:var(--red);margin-top:5px">No ClickUp change was made.</div>':"");}
+async function callOperator(body){
+ const key=localStorage.getItem(KEY); if(!key)throw Error("Enter the Command Center access key first.");
+ const r=await fetch(OP,{method:"POST",headers:{"Content-Type":"application/json","X-Command-Center-Key":key},body:JSON.stringify(body)});
+ const d=await r.json().catch(()=>({})); if(!r.ok||d.ok===false)throw Error(d.error||"Operator request failed"); return d;
 }
-function complete(id){
-const key=localStorage.getItem(KEY);if(!key){alert("Enter the Command Center access key first.");return}
-fetch(OP,{method:"POST",headers:{"Content-Type":"application/json","X-Command-Center-Key":key},body:JSON.stringify({mode:"execute",command:"complete "+id,confirm:true})}).then(async r=>{const d=await r.json();if(!r.ok||d.ok===false)throw Error(d.error||"Could not update ClickUp")}).then(connect).catch(e=>alert("ClickUp update failed: "+e.message));
+async function command(){
+ const q=$("commandInput").value.trim(); if(!q)return; showResult("planning…");
+ try{const d=await callOperator({mode:"plan",command:q});pendingCommand=q;showResult(esc(d.summary||"No action proposed.")+(d.needsConfirmation?'<div class="action"><button class="btn primary" id="confirmCmd">CONFIRM &amp; EXECUTE</button><button class="btn" id="cancelCmd">CANCEL</button></div>':""),true);}
+ catch(e){showResult(esc(e.message),false)}
 }
-function command(){
-const q=$("commandInput").value.trim(),out=$("commandResult");if(!q)return;out.classList.add("show");out.textContent="Operator: planning…";
-const key=localStorage.getItem(KEY);if(!key){out.textContent="Operator error: enter the Command Center access key first.";return}
-fetch(OP,{method:"POST",headers:{"Content-Type":"application/json","X-Command-Center-Key":key},body:JSON.stringify({mode:"plan",command:q})}).then(async r=>{const d=await r.json();if(!r.ok||d.ok===false)throw Error(d.error||"Operator error");return d}).then(d=>{out.innerHTML="<strong>Operator:</strong> "+esc(d.summary||"No action proposed.");if(d.needsConfirmation){window.__pending=q;out.innerHTML+='<div class="action"><button class="btn primary" id="confirmCmd">CONFIRM &amp; EXECUTE</button></div>'}}).catch(e=>{out.textContent="Operator error: "+e.message});
+async function executePending(){
+ if(!pendingCommand)return;
+ showResult("executing…");
+ try{const d=await callOperator({mode:"execute",command:pendingCommand,confirm:true});saveAction(pendingCommand,d);pendingCommand="";showResult(esc(d.message||"Command executed successfully."),true);await connect();}
+ catch(e){showResult(esc(e.message),false)}
 }
-document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.view){document.querySelectorAll(".nav button").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".view").forEach(x=>x.classList.toggle("active",x.id==="view-"+b.dataset.view));return}if(b.dataset.done){complete(b.dataset.done);return}if(b.id==="confirmCmd"){const q=window.__pending;if(q){$("commandResult").textContent="Operator: executing…";fetch(OP,{method:"POST",headers:{"Content-Type":"application/json","X-Command-Center-Key":localStorage.getItem(KEY)},body:JSON.stringify({mode:"execute",command:q,confirm:true})}).then(connect)}}});
+function saveAction(command,result){try{const a=JSON.parse(localStorage.getItem(LOG)||"[]");a.unshift({at:new Date().toISOString(),command,message:result.message||""});localStorage.setItem(LOG,JSON.stringify(a.slice(0,20)))}catch(e){}}
+async function complete(id){
+ try{showResult("updating ClickUp…");const d=await callOperator({mode:"execute",command:"complete "+id,confirm:true});saveAction("complete "+id,d);showResult(esc(d.message||"Task completed in ClickUp."));await connect();}
+ catch(e){showResult(esc("ClickUp update failed: "+e.message),false)}
+}
+async function connect(){
+ const st=$("status"),key=localStorage.getItem(KEY);
+ if(!key){st.textContent="● Access key required";st.classList.add("error");$("connectionPanel").style.display="block";return false}
+ st.textContent="● Syncing ClickUp…";st.classList.remove("error");
+ const c=new AbortController(),timer=setTimeout(()=>c.abort(),12000);
+ try{const r=await fetch(API,{headers:{"X-Command-Center-Key":key},cache:"no-store",signal:c.signal});const txt=await r.text();let d;try{d=JSON.parse(txt)}catch(e){throw Error("API returned non-JSON HTTP "+r.status)}if(r.status===401){localStorage.removeItem(KEY);throw Error("Access key rejected")}if(!r.ok||!d.ok)throw Error(d.error||("API HTTP "+r.status));DATA=d;$("connectionPanel").style.display="none";st.textContent="● LIVE · ClickUp connected";render();return true}
+ catch(e){st.textContent="● Connection error";st.classList.add("error");$("connectionPanel").style.display="block";$("nowCard").innerHTML='<div class="eyebrow">SYSTEM ALERT</div><div class="hero-title">ClickUp connection needs attention.</div><div class="hero-meta">'+esc(e.name==="AbortError"?"ClickUp API timed out after 12 seconds.":e.message)+'</div>';return false}
+ finally{clearTimeout(timer)}
+}
+document.addEventListener("click",e=>{
+ const b=e.target.closest("button");if(!b)return;
+ if(b.dataset.view){document.querySelectorAll(".nav button").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".view").forEach(x=>x.classList.toggle("active",x.id==="view-"+b.dataset.view));return}
+ if(b.dataset.done){complete(b.dataset.done);return}
+ if(b.id==="confirmCmd"){executePending();return}
+ if(b.id==="cancelCmd"){pendingCommand="";$("commandResult").classList.remove("show");return}
+ if(b.dataset.focus){$("commandInput").value="Focus on: "+(allTasks().find(t=>t.id===b.dataset.focus)?.name||"selected task");$("commandInput").focus();return}
+});
 $("commandBtn").addEventListener("click",command);
 $("connectBtn").addEventListener("click",()=>{const v=$("accessKeyInput").value.trim();if(v){localStorage.setItem(KEY,v);connect()}});
 $("retryBtn").addEventListener("click",connect);
 $("accessKeyInput").addEventListener("keydown",e=>{if(e.key==="Enter")$("connectBtn").click()});
 $("commandInput").addEventListener("keydown",e=>{if(e.key==="Enter")command()});
-window.addEventListener("error",e=>{if($("bootDiag"))$("bootDiag").textContent="FRONTEND ERROR · "+e.message});
-$("bootDiag").textContent="FRONTEND LOADED · MAIN APP BOOTED";
+window.addEventListener("error",e=>{const d=$("bootDiag");if(d)d.textContent="FRONTEND ERROR · "+e.message});
+$("bootDiag").textContent="FRONTEND LOADED · V2 ACTION + DECISION LAYER";
 clock();setInterval(clock,1000);connect();setInterval(connect,60000);
 })();
 </script>
