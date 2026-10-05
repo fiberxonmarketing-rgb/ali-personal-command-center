@@ -116,6 +116,137 @@
       margin-top: 5px;
     }
 
+    /* DAILY ROUTINES */
+
+    .daily-routines-section {
+      margin-bottom: 16px;
+    }
+
+    .routine-grid {
+      display: grid;
+      grid-template-columns: 1.35fr 0.65fr;
+      gap: 12px;
+    }
+
+    .routine-card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+
+    .routine-card-top {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      align-items: flex-start;
+    }
+
+    .routine-kicker {
+      color: var(--muted);
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      font-weight: 700;
+    }
+
+    .routine-title {
+      font-size: 22px;
+      font-weight: 750;
+      margin-top: 6px;
+    }
+
+    .routine-topic {
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 4px;
+      line-height: 1.5;
+    }
+
+    .routine-progress-label {
+      font-size: 12px;
+      color: var(--blue);
+      white-space: nowrap;
+    }
+
+    .progress-track {
+      height: 7px;
+      background: var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 16px;
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: var(--blue);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    .routine-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 14px;
+      flex-wrap: wrap;
+    }
+
+    .routine-link,
+    .routine-button {
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 11px;
+      font: inherit;
+      font-size: 11px;
+      text-decoration: none;
+    }
+
+    .routine-link {
+      color: var(--blue);
+      background: transparent;
+    }
+
+    .routine-button {
+      color: var(--text);
+      background: var(--panel);
+      cursor: pointer;
+    }
+
+    .routine-button:hover {
+      border-color: var(--blue);
+    }
+
+    .routine-button:disabled {
+      cursor: default;
+      opacity: 0.6;
+    }
+
+    .routine-status {
+      color: var(--muted);
+      font-size: 11px;
+      margin-top: 10px;
+      line-height: 1.5;
+    }
+
+    .routine-rule {
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1.6;
+      margin-top: 8px;
+    }
+
+    .routine-mini-list {
+      display: grid;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 11px;
+      margin-top: 16px;
+      line-height: 1.5;
+    }
+
+
     /* MAIN */
 
     .main-grid {
@@ -323,6 +454,53 @@
     </div>
 
   </header>
+
+
+  <!-- DAILY ROUTINES -->
+  <section class="section daily-routines-section">
+    <div class="section-header">
+      <h2>DAILY ROUTINES</h2>
+      <span id="routineDate" class="pill">Today</span>
+    </div>
+
+    <div class="section-body">
+      <div class="routine-grid">
+        <div class="routine-card">
+          <div class="routine-card-top">
+            <div>
+              <div class="routine-kicker">DAILY LEARNING</div>
+              <div id="qaTitle" class="routine-title">QA-01</div>
+              <div id="qaTopic" class="routine-topic">Loading lesson...</div>
+            </div>
+            <div id="qaProgressLabel" class="routine-progress-label">0 / 16</div>
+          </div>
+
+          <div class="progress-track">
+            <div id="qaProgressBar" class="progress-bar"></div>
+          </div>
+
+          <div class="routine-actions">
+            <a id="qaOpenLink" class="routine-link" href="#" target="_blank" rel="noopener">Open today's PDF ↗</a>
+            <button id="qaCompleteButton" class="routine-button" type="button">Mark today complete</button>
+          </div>
+
+          <div id="qaStatus" class="routine-status">
+            One QA lesson per day • QA-01 → QA-16
+          </div>
+        </div>
+
+        <div class="routine-card">
+          <div class="routine-kicker">DAILY RULE</div>
+          <div class="routine-rule">Learn one lesson, briefly revise yesterday, then stop. No jumping ahead.</div>
+          <div class="routine-mini-list">
+            <div>📖 Quran & Arabic — 1 QA lesson</div>
+            <div>🎓 Scholarship — 1 nearest eligible target</div>
+            <div>💰 Money — review only when action is required</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
 
 
   <!-- KPI -->
@@ -753,6 +931,176 @@
 
     return key;
   }
+
+
+  /* -----------------------------
+     DAILY ROUTINES
+  ----------------------------- */
+
+  const QA_PROGRESS_STORAGE = "ali_command_center_qa_progress_v1";
+
+  const QA_LESSONS = [
+    {
+      code: "QA-01",
+      topic: "فاتحہ 1 تا 3، ضمائر منفصلہ مذکر",
+      url: "https://drive.google.com/open?id=1UEyy3ahDAkg0It-xdWPFhpbozfCxMYC3&usp=drive_copy"
+    },
+    {
+      code: "QA-02",
+      topic: "فاتحہ 4 تا 5، واحد جمع مذکر",
+      url: "https://drive.google.com/open?id=1yLjYBGGnkmX5NuEsG7IyFhz_-biIlZHa&usp=drive_copy"
+    },
+    {
+      code: "QA-03",
+      topic: "فاتحہ 6،7، ضمائر منفصلہ مونث",
+      url: "https://drive.google.com/open?id=1i-N8VNzTv0unZ8XUeXqz4c4-4fJlRhDp&usp=drive_copy"
+    },
+    {
+      code: "QA-04",
+      topic: "تسبیحات واحد جمع مونث",
+      url: "https://drive.google.com/open?id=1N-6GvIitbpL4fKAMY1PXnIwTz7BEIBpm&usp=drive_copy"
+    },
+    {
+      code: "QA-05",
+      topic: "التحیات، تشھد، متصلہ مذکر اور چھ سمتیں",
+      url: "https://drive.google.com/open?id=1vpYLF-6HqHgkfDjEjKA1uhjlIoS5YSIB&usp=drive_copy"
+    },
+    {
+      code: "QA-06",
+      topic: "درود پاک، متصلہ مونث، چھ مشہور رشتے",
+      url: "https://drive.google.com/open?id=1BznQ1BHagSIyyRmkAsoWOiaNV8uFg1Ye&usp=drive_copy"
+    },
+    {
+      code: "QA-07",
+      topic: "درود کے بعد کی دعائیں، سات حروف جر",
+      url: "https://drive.google.com/open?id=1A1heiQC-iWWrSRgcEPvL41HViGtr8bi1&usp=drive_copy"
+    },
+    {
+      code: "QA-08",
+      topic: "دو اہم دعائیں، حروف جر سے متعلق 4 اہم باتیں",
+      url: "https://drive.google.com/open?id=19_b368XhQGi79r2WxJq3ElIGMG3xELc3&usp=drive_copy"
+    },
+    {
+      code: "QA-09",
+      topic: "سورۃ الناس، زبر دینے والے حروف",
+      url: "https://drive.google.com/open?id=1-ZTY1xHF20cuxbUINFYZwtyaApj_QruN&usp=drive_copy"
+    },
+    {
+      code: "QA-10",
+      topic: "سورۃ الفلق، فعل ماضی مذکر",
+      url: "https://drive.google.com/open?id=1MP_JFMdxFCLMqLIzddJXbD0yU0YXgeGy&usp=drive_copy"
+    },
+    {
+      code: "QA-11",
+      topic: "سورۃ الاخلاص، فعل ماضی مونث",
+      url: "https://drive.google.com/open?id=1NuSp2-Q_ui_qtgAoLZ1S1LxUb5yc7C_N&usp=drive_copy"
+    },
+    {
+      code: "QA-12",
+      topic: "سورۃ العصر، فعل مضارع مذکر",
+      url: "https://drive.google.com/open?id=1WGd5UGwD_AzU7qMDpXkEuMMCuSwBN8MH&usp=drive_copy"
+    },
+    {
+      code: "QA-13",
+      topic: "سورۃ النصر، فعل مضارع مونث",
+      url: "https://drive.google.com/open?id=1E7EzuM3uQPyMTs9mVP3P1FKRtohXXRcj&usp=drive_copy"
+    },
+    {
+      code: "QA-14",
+      topic: "سورۃ الکافرون، امر و نہی",
+      url: "https://drive.google.com/open?id=1wwcO98DKjIXVjbCZw-wBTgUTwEilgSMd&usp=drive_copy"
+    },
+    {
+      code: "QA-15",
+      topic: "دعاء قنوت، فاعل مفعول",
+      url: "https://drive.google.com/open?id=1RVWdwhth5VFIZhjDBMyme5ET2p-OduUH&usp=drive_copy"
+    },
+    {
+      code: "QA-16",
+      topic: "دعاء قنوت، چار ابواب کی مشق",
+      url: "https://drive.google.com/open?id=1bnJ32PVx2DB-_0MfeNcT2seSAhs_dzDp&usp=drive_copy"
+    }
+  ];
+
+  function getQADateKey() {
+    const now = new Date();
+    return [
+      now.getFullYear(),
+      String(now.getMonth() + 1).padStart(2, "0"),
+      String(now.getDate()).padStart(2, "0")
+    ].join("-");
+  }
+
+  function getQAProgress() {
+    try {
+      const raw = localStorage.getItem(QA_PROGRESS_STORAGE);
+      const parsed = raw ? JSON.parse(raw) : null;
+      if (!parsed || typeof parsed.index !== "number") {
+        return { index: 0, completedOn: null };
+      }
+      return {
+        index: Math.min(Math.max(parsed.index, 0), QA_LESSONS.length - 1),
+        completedOn: parsed.completedOn || null
+      };
+    } catch {
+      return { index: 0, completedOn: null };
+    }
+  }
+
+  function saveQAProgress(progress) {
+    localStorage.setItem(QA_PROGRESS_STORAGE, JSON.stringify(progress));
+  }
+
+  function renderDailyRoutines() {
+    const progress = getQAProgress();
+    const lesson = QA_LESSONS[progress.index];
+    const today = getQADateKey();
+    const completedToday = progress.completedOn === today;
+
+    document.getElementById("routineDate").textContent =
+      new Date().toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+
+    document.getElementById("qaTitle").textContent = lesson.code;
+    document.getElementById("qaTopic").textContent = lesson.topic;
+    document.getElementById("qaProgressLabel").textContent =
+      (progress.index + 1) + " / " + QA_LESSONS.length;
+    document.getElementById("qaProgressBar").style.width =
+      ((progress.index + 1) / QA_LESSONS.length * 100) + "%";
+    document.getElementById("qaOpenLink").href = lesson.url;
+
+    const button = document.getElementById("qaCompleteButton");
+    const status = document.getElementById("qaStatus");
+
+    if (completedToday) {
+      button.disabled = true;
+      button.textContent = "✓ Completed today";
+      status.textContent =
+        lesson.code + " completed today. Next lesson unlocks tomorrow.";
+    } else {
+      button.disabled = false;
+      button.textContent = "Mark today complete";
+      status.textContent =
+        "Today's target: " + lesson.code + ". Complete the PDF, practice it, then mark it done.";
+    }
+  }
+
+  function completeQAToday() {
+    const progress = getQAProgress();
+    const today = getQADateKey();
+
+    if (progress.completedOn === today) return;
+
+    if (progress.index >= QA_LESSONS.length - 1) {
+      saveQAProgress({ index: 0, completedOn: today });
+    } else {
+      saveQAProgress({ index: progress.index + 1, completedOn: today });
+    }
+
+    renderDailyRoutines();
+  }
+
+  document.getElementById("qaCompleteButton").addEventListener("click", completeQAToday);
+  renderDailyRoutines();
 
 
   /* -----------------------------
