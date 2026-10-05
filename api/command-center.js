@@ -1,0 +1,67 @@
+const LISTS = {
+  today: { id: "1100370000105520", name: "01 — TODAY" },
+  week: { id: "1100370000105524", name: "02 — THIS WEEK" },
+  waiting: { id: "1100370000105526", name: "03 — WAITING FOR SOMEONE" },
+  completed: { id: "1100370000105521", name: "04 — COMPLETED" },
+  later: { id: "1100370000105536", name: "05 — LATER" },
+  money: { id: "1100370000105525", name: "06 — MONEY CONTROL" },
+  career: { id: "1100370000105527", name: "07 — CAREER COMMAND CENTER" }
+};
+
+async function getTasks(listId) {
+  const url =
+    `https://api.clickup.com/api/v2/list/${listId}/task?include_closed=true&subtasks=true&include_markdown_description=true`;
+
+  const response = await fetch(url, {
+    headers: {
+      Authorization: process.env.CLICKUP_API_TOKEN,
+      "Content-Type": "application/json"
+    }
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(`ClickUp list ${listId} failed: ${JSON.stringify(data)}`);
+  }
+
+  return data;
+}
+
+export default async function handler(req, res) {
+  try {
+    if (!process.env.CLICKUP_API_TOKEN) {
+      return res.status(500).json({
+        ok: false,
+        error: "CLICKUP_API_TOKEN is missing"
+      });
+    }
+
+    const entries = await Promise.all(
+      Object.entries(LISTS).map(async ([key, list]) => {
+        const data = await getTasks(list.id);
+        return [
+          key,
+          {
+            id: list.id,
+            name: list.name,
+            tasks: data.tasks || []
+          }
+        ];
+      })
+    );
+
+    return res.status(200).json({
+      ok: true,
+      service: "ALI Personal Command Center",
+      mode: "read-only",
+      updatedAt: new Date().toISOString(),
+      lists: Object.fromEntries(entries)
+    });
+  } catch (error) {
+    return res.status(500).json({
+      ok: false,
+      error: error.message
+    });
+  }
+}
