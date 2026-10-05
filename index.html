@@ -53,6 +53,15 @@ main{max-width:1500px;width:100%;margin:auto;padding:22px 28px 40px}.top{display
   <button id="commandBtn">RUN COMMAND</button>
 </div>
 <div class="command-result" id="commandResult"></div>
+<div class="connection card" id="connectionPanel" style="display:none;margin-bottom:18px">
+  <div class="section-title">CLICKUP CONNECTION</div>
+  <div class="meta" style="margin:6px 0 9px">Enter the Command Center access key. It is stored only in this browser and sent to the protected server endpoint.</div>
+  <div style="display:flex;gap:8px">
+    <input id="accessKeyInput" type="password" autocomplete="off" placeholder="Command Center access key" style="flex:1;background:var(--panel2);border:1px solid var(--line);border-radius:7px;color:var(--text);padding:8px 9px">
+    <button class="btn primary" id="connectBtn">CONNECT</button>
+    <button class="btn" id="retryBtn">RETRY</button>
+  </div>
+</div>
 
 <div class="view active" id="view-home">
   <div class="grid g4" id="kpis"></div>
@@ -135,13 +144,23 @@ function renderAll(){
  const days=7,reviewItems=[["Active today",today.length],["Overdue",attention.length],["Waiting",waiting.length],["Career pipeline",career.length],["Later / parked",later.length],["QA current",qa.current[0]]];
  document.getElementById("reviewFull").innerHTML=reviewItems.map(x=>'<div class="row"><div class="name">'+x[0]+'</div><strong>'+x[1]+'</strong></div>').join("")+'<div class="queue-item" style="margin-top:8px"><div class="name">Diagnosis rule</div><div class="meta">The weekly review must measure actual completed/missed timetable blocks, recurring bottlenecks, money recovered/pending, scholarship progress and career movement. It must never invent completion.</div></div>';
 }
+function showConnection(message){
+ const p=document.getElementById("connectionPanel"), input=document.getElementById("accessKeyInput");
+ p.style.display="block"; if(message)document.getElementById("nowCard").innerHTML='<div class="eyebrow">SYSTEM ALERT</div><div class="hero-title">ClickUp connection needs attention.</div><div class="hero-meta">'+esc(message)+'</div><div class="action"><button class="btn primary" onclick="document.getElementById(\'accessKeyInput\').focus()">ENTER ACCESS KEY</button></div>';
+ if(input && !input.value){input.value=localStorage.getItem(KEY)||""}
+}
+function hideConnection(){document.getElementById("connectionPanel").style.display="none"}
 async function load(){
  const st=document.getElementById("status");st.textContent="● Syncing ClickUp…";st.classList.remove("error");
- let key=localStorage.getItem(KEY);if(!key){key=prompt("Enter your Command Center access key:");if(!key)return;localStorage.setItem(KEY,key)}
- try{let r=await fetch(API_URL,{headers:{"X-Command-Center-Key":key},cache:"no-store"});if(r.status===401){localStorage.removeItem(KEY);throw Error("Access key rejected.")}if(!r.ok)throw Error("API HTTP "+r.status);let d=await r.json();if(!d.ok)throw Error(d.error||"API error");DATA=d;st.textContent="● LIVE · ClickUp connected";renderAll()}catch(e){st.textContent="● Connection error";st.classList.add("error");document.getElementById("nowCard").innerHTML='<div class="eyebrow">SYSTEM ALERT</div><div class="hero-title">ClickUp data could not be loaded.</div><div class="hero-meta">'+esc(e.message)+'</div>'}}
+ let key=localStorage.getItem(KEY);
+ if(!key){st.textContent="● Access key required";st.classList.add("error");showConnection("No access key is stored in this browser.");return}
+ try{let r=await fetch(API_URL,{headers:{"X-Command-Center-Key":key},cache:"no-store"});if(r.status===401){localStorage.removeItem(KEY);throw Error("Access key rejected. Enter the correct key and reconnect.")}if(!r.ok)throw Error("API HTTP "+r.status);let d=await r.json();if(!d.ok)throw Error(d.error||"API error");DATA=d;hideConnection();st.textContent="● LIVE · ClickUp connected";renderAll()}catch(e){st.textContent="● Connection error";st.classList.add("error");showConnection(e.message);document.getElementById("nowCard").innerHTML='<div class="eyebrow">SYSTEM ALERT</div><div class="hero-title">ClickUp data could not be loaded.</div><div class="hero-meta">'+esc(e.message)+'</div>'}}
 function switchView(v){activeView=v;document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.view===v));document.querySelectorAll(".view").forEach(x=>x.classList.toggle("active",x.id==="view-"+v))}
 document.querySelectorAll(".nav button").forEach(b=>b.onclick=()=>switchView(b.dataset.view));
 document.getElementById("commandBtn").onclick=runCommand;
+document.getElementById("connectBtn").onclick=()=>{const v=document.getElementById("accessKeyInput").value.trim();if(!v)return;localStorage.setItem(KEY,v);load()};
+document.getElementById("retryBtn").onclick=load;
+document.getElementById("accessKeyInput").addEventListener("keydown",e=>{if(e.key==="Enter")document.getElementById("connectBtn").click()});
 document.getElementById("commandInput").addEventListener("keydown",e=>{if(e.key==="Enter")runCommand()});
 document.addEventListener("click",async e=>{
   const slot=e.target.closest("[data-slot-action]");
