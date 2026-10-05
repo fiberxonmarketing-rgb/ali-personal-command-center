@@ -30,6 +30,31 @@ async function getTasks(listId) {
 
 export default async function handler(req, res) {
   try {
+    if (req.method !== "GET") {
+      return res.status(405).json({
+        ok: false,
+        error: "Method not allowed"
+      });
+    }
+
+    const accessKey = process.env.COMMAND_CENTER_ACCESS_KEY;
+
+    if (!accessKey) {
+      return res.status(500).json({
+        ok: false,
+        error: "COMMAND_CENTER_ACCESS_KEY is not configured"
+      });
+    }
+
+    const providedKey = req.headers["x-command-center-key"];
+
+    if (!providedKey || providedKey !== accessKey) {
+      return res.status(401).json({
+        ok: false,
+        error: "Unauthorized"
+      });
+    }
+
     if (!process.env.CLICKUP_API_TOKEN) {
       return res.status(500).json({
         ok: false,
@@ -50,6 +75,8 @@ export default async function handler(req, res) {
         ];
       })
     );
+
+    res.setHeader("Cache-Control", "private, no-store, max-age=0");
 
     return res.status(200).json({
       ok: true,
