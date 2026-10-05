@@ -262,6 +262,30 @@
     @media (max-width:1000px) { .weekly-plan-grid { grid-template-columns:1fr 1fr; } .weekly-plan-card.growth { grid-column:span 2; } }
     @media (max-width:600px) { .weekly-plan-grid { grid-template-columns:1fr; } .weekly-plan-card.growth { grid-column:span 1; } }
 
+
+    /* REAL-TIME + DAILY SCHEDULE + WEEKLY REVIEW */
+    .realtime-grid { display:grid; grid-template-columns:1.1fr 1.9fr; gap:12px; margin-bottom:16px; }
+    .clock-card, .schedule-card, .review-card { background:var(--panel-2); border:1px solid var(--border); border-radius:12px; padding:16px; }
+    .live-time { font-size:30px; font-weight:800; letter-spacing:-1px; }
+    .live-date { color:var(--muted); font-size:12px; margin-top:5px; }
+    .live-badge { display:inline-flex; gap:6px; align-items:center; margin-top:12px; font-size:10px; color:var(--green); }
+    .schedule-list { display:grid; gap:6px; margin-top:10px; }
+    .schedule-row { display:grid; grid-template-columns:120px 1fr auto; gap:10px; align-items:center; padding:8px 9px; border:1px solid transparent; border-radius:8px; font-size:11px; }
+    .schedule-row.current { border-color:var(--blue); background:rgba(141,183,255,.08); }
+    .schedule-time { color:var(--muted); font-variant-numeric:tabular-nums; }
+    .schedule-status { font-size:9px; color:var(--muted); }
+    .daily-progress { margin-top:14px; }
+    .progress-track { height:7px; background:var(--border); border-radius:99px; overflow:hidden; margin-top:7px; }
+    .progress-fill { height:100%; width:0%; background:var(--blue); transition:width .25s; }
+    .review-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .review-stat { padding:12px; border:1px solid var(--border); border-radius:9px; }
+    .review-number { font-size:22px; font-weight:800; }
+    .review-label { color:var(--muted); font-size:10px; margin-top:3px; }
+    .review-note { margin-top:10px; color:var(--muted); font-size:11px; line-height:1.5; }
+    .review-action { margin-top:12px; padding:9px 11px; border:1px solid var(--border); background:transparent; color:var(--text); border-radius:8px; cursor:pointer; }
+    @media (max-width:900px) { .realtime-grid { grid-template-columns:1fr; } }
+    @media (max-width:600px) { .schedule-row { grid-template-columns:90px 1fr; } .schedule-status { grid-column:2; } }
+
     /* MAIN */
 
     .main-grid {
@@ -590,6 +614,49 @@
             <label class="weekly-plan-item"><input type="checkbox" data-week-item="family-job"> Keep current job stable</label>
           </div>
         </div>
+      </div>
+    </div>
+  </section>
+
+
+  <section class="section">
+    <div class="section-header">
+      <h2>⏱ REAL-TIME DAY CONTROL</h2>
+      <span class="pill" id="weekRange">This Week</span>
+    </div>
+    <div class="section-body">
+      <div class="realtime-grid">
+        <div class="clock-card">
+          <div class="live-time" id="liveClock">--:--:--</div>
+          <div class="live-date" id="liveDate">Loading date…</div>
+          <div class="live-badge">● LIVE — browser local time</div>
+          <div class="daily-progress">
+            <strong>Today's Progress</strong>
+            <div class="progress-track"><div class="progress-fill" id="dailyProgressFill"></div></div>
+            <div class="live-date" id="dailyProgressText">0 / 0 blocks completed</div>
+          </div>
+        </div>
+        <div class="schedule-card">
+          <strong>Today's Timetable</strong>
+          <div class="schedule-list" id="scheduleList"></div>
+        </div>
+      </div>
+
+      <div class="review-card">
+        <div class="section-header" style="margin-bottom:10px">
+          <h2>📊 WEEKLY PROGRESS & REVIEW</h2>
+          <span class="pill" id="reviewStatus">Tracking</span>
+        </div>
+        <div class="review-grid">
+          <div class="review-stat"><div class="review-number" id="daysTracked">0/7</div><div class="review-label">days checked in</div></div>
+          <div class="review-stat"><div class="review-number" id="blocksDone">0</div><div class="review-label">routine blocks completed</div></div>
+          <div class="review-stat"><div class="review-number" id="blocksMissed">0</div><div class="review-label">blocks missed / unchecked</div></div>
+          <div class="review-stat"><div class="review-number" id="streakCount">0</div><div class="review-label">current check-in streak</div></div>
+        </div>
+        <div class="review-note" id="weeklyReviewNote">
+          The dashboard records your daily check-ins and timetable blocks. After 7 days it will summarize what you completed, missed, and where you repeatedly got stuck.
+        </div>
+        <button class="review-action" id="dailyCheckinButton">✓ Save today's progress</button>
       </div>
     </div>
   </section>
@@ -1195,6 +1262,119 @@
 
 
 
+
+
+  /* -----------------------------
+     REAL-TIME DAY CONTROL
+  ----------------------------- */
+  const DAILY_LOG_STORAGE = "ali_command_center_daily_log_v1";
+  const WEEKLY_SCHEDULE = [
+    ["03:00–03:30","Wake up + refresh"],
+    ["03:30–04:00","Tahajjud + morning preparation"],
+    ["04:00–06:30","🔥 Deep Work — today's highest priority"],
+    ["06:30–07:00","Fajr + breakfast + bath"],
+    ["07:00–07:30","Qur'an / Tafseer audio"],
+    ["07:30–08:00","📖 Daily Quran & Arabic QA lesson / revision"],
+    ["08:00–13:00","Office work"],
+    ["13:00–13:30","Zuhr + lunch"],
+    ["13:30–15:30","🎓 One scholarship application"],
+    ["15:30–16:15","Travel home"],
+    ["16:15–18:00","House tasks + rest + Asr"],
+    ["18:15–19:00","Maghrib + exercise"],
+    ["19:00–21:00","Current priority / Huvard / career docs / growth project"],
+    ["21:00–03:00","Sleep"]
+  ];
+
+  function localDateKey(d=new Date()) {
+    return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
+  }
+  function weekMonday(d=new Date()) {
+    const x=new Date(d); const day=x.getDay(); const diff=(day===0?-6:1-day);
+    x.setDate(x.getDate()+diff); x.setHours(0,0,0,0); return x;
+  }
+  function getWeekKey(d=new Date()) { return localDateKey(weekMonday(d)); }
+  function getLog() {
+    try { return JSON.parse(localStorage.getItem(DAILY_LOG_STORAGE)||"{}"); } catch { return {}; }
+  }
+  function saveLog(log) { localStorage.setItem(DAILY_LOG_STORAGE,JSON.stringify(log)); }
+  function hourMinute(d=new Date()) { return d.getHours()*60+d.getMinutes(); }
+  function parseTime(s) {
+    const a=s.split("–")[0], b=s.split("–")[1];
+    function p(v){ const [h,m]=v.split(":").map(Number); return h*60+m; }
+    let start=p(a), end=p(b);
+    if(end<=start) end+=1440;
+    return [start,end];
+  }
+  function currentScheduleIndex(d=new Date()) {
+    let m=hourMinute(d);
+    for(let i=0;i<WEEKLY_SCHEDULE.length;i++){
+      let [s,e]=parseTime(WEEKLY_SCHEDULE[i][0]);
+      let mm=m; if(i===WEEKLY_SCHEDULE.length-1 && mm<s) mm+=1440;
+      if(mm>=s && mm<e) return i;
+    }
+    return -1;
+  }
+  function renderRealtime() {
+    const now=new Date();
+    document.getElementById("liveClock").textContent=now.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"});
+    document.getElementById("liveDate").textContent=now.toLocaleDateString([], {weekday:"long",year:"numeric",month:"long",day:"numeric"});
+    const monday=weekMonday(now), sunday=new Date(monday); sunday.setDate(sunday.getDate()+6);
+    document.getElementById("weekRange").textContent =
+      monday.toLocaleDateString([], {month:"short",day:"numeric"})+" – "+sunday.toLocaleDateString([], {month:"short",day:"numeric",year:"numeric"});
+    const idx=currentScheduleIndex(now), list=document.getElementById("scheduleList");
+    const log=getLog(), today=localDateKey(now), day=log[today]||{blocks:{}};
+    list.innerHTML=WEEKLY_SCHEDULE.map((r,i)=>{
+      const done=day.blocks && day.blocks[i];
+      const current=i===idx;
+      return '<div class="schedule-row '+(current?'current':'')+'">'+
+        '<span class="schedule-time">'+r[0]+'</span><span>'+r[1]+'</span>'+
+        '<span class="schedule-status">'+(done?'✓ Done':current?'● NOW':'Planned')+'</span></div>';
+    }).join("");
+    const doneCount=Object.values(day.blocks||{}).filter(Boolean).length;
+    const pct=Math.round(doneCount/WEEKLY_SCHEDULE.length*100);
+    document.getElementById("dailyProgressFill").style.width=pct+"%";
+    document.getElementById("dailyProgressText").textContent=doneCount+" / "+WEEKLY_SCHEDULE.length+" timetable blocks completed ("+pct+"%)";
+  }
+
+  function renderWeeklyReview() {
+    const now=new Date(), monday=weekMonday(now), log=getLog();
+    let checked=0, done=0, missed=0, streak=0;
+    for(let d=0;d<7;d++){
+      const x=new Date(monday); x.setDate(x.getDate()+d);
+      const key=localDateKey(x), entry=log[key];
+      if(entry?.checkin) checked++;
+      const blocks=Object.values(entry?.blocks||{}).filter(Boolean).length;
+      done+=blocks;
+      if(entry?.checkin) missed+=Math.max(0,WEEKLY_SCHEDULE.length-blocks);
+    }
+    for(let d=6;d>=0;d--){
+      const x=new Date(now); x.setDate(x.getDate()-d);
+      if(log[localDateKey(x)]?.checkin) streak++; else if(d!==0) break;
+    }
+    document.getElementById("daysTracked").textContent=checked+"/7";
+    document.getElementById("blocksDone").textContent=done;
+    document.getElementById("blocksMissed").textContent=missed;
+    document.getElementById("streakCount").textContent=streak;
+    const weekEnd=new Date(monday); weekEnd.setDate(weekEnd.getDate()+6); weekEnd.setHours(23,59,59,999);
+    const finished=now>weekEnd;
+    document.getElementById("reviewStatus").textContent=finished?"Review ready":"Tracking";
+    document.getElementById("weeklyReviewNote").textContent =
+      finished
+      ? "Weekly review ready: compare completed vs missed blocks, identify repeated low-completion periods, and note where priorities were blocked. Start the next week with only the fixes that matter."
+      : "This week is being tracked. At the end of the week, the dashboard will show completed blocks, missed blocks, check-in consistency, and patterns where you are getting stuck.";
+  }
+
+  document.getElementById("dailyCheckinButton").addEventListener("click",()=>{
+    const today=localDateKey(), log=getLog();
+    log[today]=log[today]||{blocks:{}};
+    log[today].checkin=true;
+    saveLog(log); renderRealtime(); renderWeeklyReview();
+    document.getElementById("dailyCheckinButton").textContent="✓ Today's progress saved";
+  });
+
+  renderRealtime();
+  renderWeeklyReview();
+  setInterval(renderRealtime,1000);
 
   /* -----------------------------
      WEEKLY COMMAND PLAN
