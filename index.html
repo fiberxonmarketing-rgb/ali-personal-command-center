@@ -629,7 +629,7 @@
         <div class="clock-card">
           <div class="live-time" id="liveClock">--:--:--</div>
           <div class="live-date" id="liveDate">Loading date…</div>
-          <div class="live-badge">● LIVE — browser local time</div>
+          <div class="live-badge">● LIVE — Pakistan Standard Time (PKT) • Asia/Karachi</div>
           <div class="daily-progress">
             <strong>Today's Progress</strong>
             <div class="progress-track"><div class="progress-fill" id="dailyProgressFill"></div></div>
@@ -1285,19 +1285,52 @@
     ["21:00–03:00","Sleep"]
   ];
 
-  function localDateKey(d=new Date()) {
-    return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
+  /* Pakistan Standard Time — Asia/Karachi (UTC+05:00), no DST.
+     All dashboard day/week calculations use PKT, not the device/browser timezone. */
+  const PAKISTAN_TIMEZONE = "Asia/Karachi";
+
+  function pakistanParts(d=new Date()) {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: PAKISTAN_TIMEZONE,
+      year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", second: "2-digit",
+      hour12: false, weekday: "short"
+    }).formatToParts(d);
+    const out = {};
+    parts.forEach(p => { if (p.type !== "literal") out[p.type] = p.value; });
+    return out;
   }
+
+  function pakistanDateKey(d=new Date()) {
+    const p = pakistanParts(d);
+    return p.year + "-" + p.month + "-" + p.day;
+  }
+
+  function pakistanMinutes(d=new Date()) {
+    const p = pakistanParts(d);
+    return Number(p.hour) * 60 + Number(p.minute);
+  }
+
+  function pakistanDateObject(d=new Date()) {
+    const p = pakistanParts(d);
+    return new Date(Number(p.year), Number(p.month)-1, Number(p.day));
+  }
+
+  function localDateKey(d=new Date()) { return pakistanDateKey(d); }
+
   function weekMonday(d=new Date()) {
-    const x=new Date(d); const day=x.getDay(); const diff=(day===0?-6:1-day);
-    x.setDate(x.getDate()+diff); x.setHours(0,0,0,0); return x;
+    const x = pakistanDateObject(d);
+    const day = x.getDay();
+    const diff = (day===0 ? -6 : 1-day);
+    x.setDate(x.getDate()+diff);
+    return x;
   }
   function getWeekKey(d=new Date()) { return localDateKey(weekMonday(d)); }
   function getLog() {
     try { return JSON.parse(localStorage.getItem(DAILY_LOG_STORAGE)||"{}"); } catch { return {}; }
   }
   function saveLog(log) { localStorage.setItem(DAILY_LOG_STORAGE,JSON.stringify(log)); }
-  function hourMinute(d=new Date()) { return d.getHours()*60+d.getMinutes(); }
+  function hourMinute(d=new Date()) { return pakistanMinutes(d); }
   function parseTime(s) {
     const a=s.split("–")[0], b=s.split("–")[1];
     function p(v){ const [h,m]=v.split(":").map(Number); return h*60+m; }
@@ -1316,11 +1349,11 @@
   }
   function renderRealtime() {
     const now=new Date();
-    document.getElementById("liveClock").textContent=now.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"});
-    document.getElementById("liveDate").textContent=now.toLocaleDateString([], {weekday:"long",year:"numeric",month:"long",day:"numeric"});
+    document.getElementById("liveClock").textContent=new Intl.DateTimeFormat("en-PK", {timeZone:PAKISTAN_TIMEZONE, hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:true}).format(now);
+    document.getElementById("liveDate").textContent=new Intl.DateTimeFormat("en-PK", {timeZone:PAKISTAN_TIMEZONE, weekday:"long",year:"numeric",month:"long",day:"numeric"}).format(now);
     const monday=weekMonday(now), sunday=new Date(monday); sunday.setDate(sunday.getDate()+6);
     document.getElementById("weekRange").textContent =
-      monday.toLocaleDateString([], {month:"short",day:"numeric"})+" – "+sunday.toLocaleDateString([], {month:"short",day:"numeric",year:"numeric"});
+      monday.toLocaleDateString("en-PK", {month:"short",day:"numeric"})+" – "+sunday.toLocaleDateString("en-PK", {month:"short",day:"numeric",year:"numeric"});
     const idx=currentScheduleIndex(now), list=document.getElementById("scheduleList");
     const log=getLog(), today=localDateKey(now), day=log[today]||{blocks:{}};
     list.innerHTML=WEEKLY_SCHEDULE.map((r,i)=>{
