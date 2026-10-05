@@ -37,7 +37,7 @@ main{max-width:1500px;width:100%;margin:auto;padding:22px 28px 40px}.top{display
     <button data-view="career">Career</button>
     <button data-view="learning">Learning</button>
     <button data-view="growth">Growth</button>
-    <button data-view="review">Weekly Review</button>
+    <button data-view="review">Weekly Review</button><button data-view="timetable">Timetable</button><button data-view="archive">Archive</button>
   </div>
   <div class="side-foot">SOURCE OF TRUTH<br><strong style="color:var(--text)">ClickUp · 7 active lists</strong><br><br>PKT · Asia/Karachi</div>
 </aside>
@@ -45,7 +45,7 @@ main{max-width:1500px;width:100%;margin:auto;padding:22px 28px 40px}.top{display
 <main>
 <header class="top">
   <div><div class="eyebrow">PERSONAL OPERATING SYSTEM</div><div class="title">ALI — PERSONAL COMMAND CENTER</div><div class="sub">One screen for what matters now. No fake progress. No duplicate priorities.</div></div>
-  <div class="top-right"><div class="clock" id="clock">--:--:--</div><div class="date" id="date">Loading…</div><div class="status" id="status">● Connecting to ClickUp…</div></div>
+  <div class="top-right"><div class="clock" id="clock">--:--:--</div><div class="date" id="date">Loading…</div><div class="status" id="status">● Connecting to ClickUp…</div><button class="btn" id="themeBtn" style="margin-top:8px">☾ Dark</button></div>
 </header>
 
 <div class="command">
@@ -88,148 +88,141 @@ main{max-width:1500px;width:100%;margin:auto;padding:22px 28px 40px}.top{display
 <div class="view" id="view-learning"><section class="card"><div class="section-title">DAILY LEARNING</div><div class="sub" style="margin-top:5px">QA-01 → QA-16 · one lesson per day · no jumping ahead.</div><div id="learningFull" class="queue section"></div></section></div>
 <div class="view" id="view-growth"><section class="card"><div class="section-title">ACTIVE GROWTH</div><div class="sub" style="margin-top:5px">Personal Branding + Home Services. Must not displace higher priorities.</div><div id="growthFull" class="queue section"></div></section></div>
 <div class="view" id="view-review"><section class="card"><div class="section-title">WEEKLY REVIEW</div><div id="reviewFull" class="queue section"></div></section></div>
+<div class="view" id="view-timetable"><section class="card"><div id="timetableFull"></div></section></div>
+<div class="view" id="view-archive"><section class="card"><div id="archiveFull"></div></section></div>
 </main>
 </div>
 
 <script>
 (function(){
-  function bootClock(){
-    try{
-      var now=new Date();
-      var clock=document.getElementById("clock"), date=document.getElementById("date");
-      if(clock) clock.textContent=new Intl.DateTimeFormat("en-PK",{timeZone:"Asia/Karachi",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:true}).format(now);
-      if(date) date.textContent=new Intl.DateTimeFormat("en-PK",{timeZone:"Asia/Karachi",weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(now)+" · PKT";
-    }catch(e){}
-  }
-  bootClock(); setInterval(bootClock,1000);
-})();
-</script><script>
-(function(){
 "use strict";
-const API="/api/command-center",OP="/api/operator",KEY="ali_command_center_access_key",TZ="Asia/Karachi",LOG="ali_command_center_actions_v2";
-let DATA={lists:{}}, pendingCommand="";
-const SCHEDULE=[
-["03:00","03:30","Wake up + refresh"],["03:30","04:00","Tahajjud + morning preparation"],
-["04:00","06:30","Deep Work — today's highest priority"],["06:30","07:00","Fajr + breakfast + bath"],
-["07:00","07:30","Qur'an / Tafseer audio"],["07:30","08:00","Daily Quran & Arabic QA lesson / revision"],
-["08:00","13:00","Office work"],["13:00","13:30","Zuhr + lunch"],
-["13:30","15:30","One scholarship application"],["15:30","16:15","Travel home"],
-["16:15","18:00","House tasks + rest + Asr"],["18:15","19:00","Maghrib + exercise"],
-["19:00","21:00","Current priority / Huvard / career docs / growth project"],["21:00","03:00","Sleep"]
-];
-const $=id=>document.getElementById(id);
-const esc=v=>String(v??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const API="/api/command-center",OP="/api/operator",ACCESS="ali_command_center_access_key",TZ="Asia/Karachi";
+let DATA={lists:{}},pendingCommand="",activeView="home";
+const LS="ali_personal_command_center_v2";
+const esc=v=>String(v??"").replace(/[&<>"]/g,x=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[x]));
+const uid=p=>p+"_"+Date.now()+"_"+Math.floor(Math.random()*999);
 const active=t=>!["completed","closed","done","archived"].includes(String(t?.status?.status||"").toLowerCase());
-const tasks=k=>Array.isArray(DATA.lists?.[k]?.tasks)?DATA.lists[k].tasks.filter(active):[];
 const allTasks=()=>Object.values(DATA.lists||{}).flatMap(x=>x.tasks||[]);
-const field=(t,n)=>(t.custom_fields||[]).find(f=>String(f.name||"").toLowerCase()===n.toLowerCase());
-const amount=t=>Number(field(t,"Amount")?.value||0)||0;
-const payment=t=>String(field(t,"Payment Status")?.value||"");
-const status=t=>String(t?.status?.status||"active");
-const priority=t=>t?.priority?.priority?String(t.priority.priority):"normal";
-const due=t=>t?.due_date?new Date(Number(t.due_date)):null;
-function nowPK(){return new Date(new Date().toLocaleString("en-US",{timeZone:TZ}));}
-function clock(){const d=new Date();$("clock").textContent=new Intl.DateTimeFormat("en-PK",{timeZone:TZ,hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:true}).format(d);$("date").textContent=new Intl.DateTimeFormat("en-PK",{timeZone:TZ,weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(d)+" · PKT";renderSchedule();}
-function dueState(t){
- const d=due(t); if(!d)return "";
- const n=nowPK(),x=new Date(d); x.setHours(0,0,0,0); n.setHours(0,0,0,0);
- const diff=Math.round((x-n)/86400000);
- return diff<0?"OVERDUE":diff===0?"DUE TODAY":diff===1?"DUE TOMORROW":"DUE "+x.toLocaleDateString("en-PK",{day:"numeric",month:"short"});
+const tasks=k=>(DATA.lists?.[k]?.tasks||[]).filter(active);
+const cf=(t,n)=>(t.custom_fields||[]).find(x=>String(x.name||"").toLowerCase()===n.toLowerCase());
+const num=v=>Number(v||0)||0;
+const money=n=>"PKR "+num(n).toLocaleString("en-PK");
+function pk(){return new Intl.DateTimeFormat("en-CA",{timeZone:TZ,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).formatToParts(new Date()).reduce((o,x)=>(x.type!=="literal"&&(o[x.type]=Number(x.value)),o),{})}
+function day(){let p=pk();return p.year+"-"+String(p.month).padStart(2,"0")+"-"+String(p.day).padStart(2,"0")}
+function mins(){let p=pk();return p.hour*60+p.minute}
+function dateLabel(){return new Intl.DateTimeFormat("en-PK",{timeZone:TZ,weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(new Date())+" · PKT"}
+function timeLabel(){return new Intl.DateTimeFormat("en-PK",{timeZone:TZ,hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:true}).format(new Date())}
+function daysUntil(s){if(!s)return null;return Math.round((new Date(s+"T00:00:00")-new Date(day()+"T00:00:00"))/86400000)}
+const DEFAULT_TIMETABLE=[
+["03:00","03:30","Wake up + refresh"],["03:30","04:00","Tahajjud + morning preparation"],["04:00","06:30","Deep Work — today’s highest priority"],
+["06:30","07:00","Fajr + breakfast + bath"],["07:00","07:30","Qur’an / Tafseer audio"],["07:30","08:00","Daily Quran & Arabic QA lesson / revision"],
+["08:00","13:00","Office work"],["13:00","13:30","Zuhr + lunch"],["13:30","15:30","One scholarship application"],
+["15:30","16:15","Travel home"],["16:15","18:00","House tasks + rest + Asr"],["18:15","19:00","Maghrib + exercise"],
+["19:00","21:00","Current priority / Huvard / career docs / growth project"],["21:00","03:00","Sleep"]
+].map((x,i)=>({id:"tb"+i,start:x[0],end:x[1],label:x[2]}));
+const DEFAULT_LESSONS=Array.from({length:16},(_,i)=>({id:"QA-"+String(i+1).padStart(2,"0"),title:"Lesson "+(i+1),status:i===0?"in_progress":"locked",dateCompleted:null}));
+function fresh(){
+ return {theme:"dark",timetable:DEFAULT_TIMETABLE,dailyLog:{},money:{income:45000,expenses:[
+  {id:uid("e"),title:"VU admission",amount:11600},{id:uid("e"),title:"Sister’s marriage support",amount:30000}],receivables:[
+  {id:"h",person:"Huvard / Hudvard",reason:"Project payment",amount:5000,status:"pending"},
+  {id:"f",person:"FRPMC",reason:"Overtime clearance",amount:5000,status:"pending"},
+  {id:"s",person:"Salman",reason:"Loan recovery",amount:5000,status:"pending"}],payables:[]},
+ waiting:[
+  {id:"h",person:"Huvard / Hudvard",expected:"PKR 5,000 project payment",amount:5000,nextFollowup:"2026-10-07",status:"waiting"},
+  {id:"f",person:"FRPMC",expected:"PKR 5,000 overtime clearance",amount:5000,nextFollowup:"2026-10-07",status:"waiting"},
+  {id:"s",person:"Salman",expected:"PKR 5,000 loan recovery",amount:5000,nextFollowup:"2026-10-07",status:"waiting"}],
+ scholarships:[
+  {id:"unsw",name:"UNSW International Scholarships — Term 1 2027",deadline:"2026-10-30",notes:"Nearest target",status:"active"},
+  {id:"open",name:"Open Doors Russian Scholarship Project 2026–27",deadline:"2026-11-01",notes:"Next target",status:"queued"},
+  {id:"fef",name:"Friedrich Ebert Foundation",deadline:"2026-11-30",notes:"Verify eligibility",status:"queued"},
+  {id:"csc",name:"CSC / ANSO",deadline:"2026-12-15",notes:"Monitor official calls",status:"queued"},
+  {id:"oxford",name:"Oxford Reach Oxford / Simon & June Li",deadline:"2027-01-26",notes:"Requires Oxford offer",status:"queued"},
+  {id:"stip",name:"Stipendium Hungaricum 2027/28",deadline:"2027-01-15",notes:"Monitor official Pakistan call",status:"queued"}],
+ career:[],learning:{lessons:DEFAULT_LESSONS},growth:{title:"Personal Branding + Home Services",steps:[
+  {id:uid("g"),text:"Define positioning",done:false},{id:uid("g"),text:"Build 3 portfolio case studies",done:false},{id:uid("g"),text:"Publish one piece of content weekly",done:false}]},archive:[]}
 }
-function pill(t){
- const ds=dueState(t), p=priority(t);
- if(ds==="OVERDUE")return '<span class="pill red">OVERDUE</span>';
- if(ds==="DUE TODAY")return '<span class="pill amber">DUE TODAY</span>';
- if(p==="urgent")return '<span class="pill red">URGENT</span>';
- if(p==="high")return '<span class="pill amber">HIGH</span>';
- return ds?'<span class="pill blue">'+esc(ds)+'</span>':'';
-}
-function card(t){
- return '<div class="row"><div style="min-width:0"><div class="name">'+esc(t.name)+'</div><div class="meta">'+esc(status(t))+(due(t)?" · "+esc(dueState(t)):"")+(priority(t)!=="normal"?" · "+esc(priority(t)):"")+'</div></div><div style="display:flex;align-items:center;gap:6px">'+pill(t)+'<button class="btn" data-done="'+esc(t.id)+'">DONE</button></div></div>';
-}
-function decision(){
- const candidates=allTasks().filter(active).sort((a,b)=>{
-   const rank=x=>x==="urgent"?0:x==="high"?1:x==="normal"?2:3;
-   const pr=rank(String(a?.priority?.priority||"normal"))-rank(String(b?.priority?.priority||"normal"));
-   if(pr)return pr;
-   const ad=a.due_date?Number(a.due_date):Infinity,bd=b.due_date?Number(b.due_date):Infinity;
-   return ad-bd;
- });
- return candidates.find(t=>dueState(t)==="OVERDUE")||candidates.find(t=>dueState(t)==="DUE TODAY")||candidates[0]||null;
-}
-function renderSchedule(){
- const wrap=$("timeline"),now=nowPK(),mins=now.getHours()*60+now.getMinutes();
- let current=-1,next=-1;
- SCHEDULE.forEach((s,i)=>{const [a,b]=s;const parse=x=>{const q=x.split(":").map(Number);return q[0]*60+q[1]};let am=parse(a),bm=parse(b);if(b==="03:00")bm=1440;if(a==="03:00"&&mins<180)am=0;if(a==="21:00"&&mins<180)am=1260;if(mins>=am&&mins<bm)current=i;if(current<0&&mins<am&&next<0)next=i;});
- wrap.innerHTML=SCHEDULE.map((s,i)=>'<div class="slot '+(i===current?"now":"")+'"><div class="slot-time">'+s[0]+"–"+s[1]+'</div><div>'+esc(s[2])+'</div><div class="slot-state">'+(i===current?"NOW":i===next?"NEXT":"PLANNED")+"</div></div>").join("");
- $("progressText").textContent=current>=0?"NOW: "+SCHEDULE[current][2]:"Schedule";
-}
-function render(){
- const today=tasks("today"),waiting=tasks("waiting"),money=tasks("money"),career=tasks("career"),later=tasks("later"),next=decision();
- $("kpis").innerHTML='<div class="kpi"><div class="kpi-label">TODAY</div><div class="kpi-value">'+today.length+'</div><div class="kpi-note">active tasks</div></div><div class="kpi"><div class="kpi-label">OVERDUE</div><div class="kpi-value">'+allTasks().filter(t=>active(t)&&dueState(t)==="OVERDUE").length+'</div><div class="kpi-note">needs action</div></div><div class="kpi"><div class="kpi-label">WAITING</div><div class="kpi-value">'+waiting.length+'</div><div class="kpi-note">follow-up queue</div></div><div class="kpi"><div class="kpi-label">CAREER</div><div class="kpi-value">'+career.length+'</div><div class="kpi-note">active pipeline</div></div>';
- $("nowCard").innerHTML='<div class="eyebrow">WHAT MATTERS NOW</div><div class="hero-title">'+esc(next?.name||"No active task")+'</div><div class="hero-meta">'+(next?esc(status(next))+" · "+esc(dueState(next)||"no due date")+" · "+esc(priority(next)):"ClickUp has no active tasks.")+'</div>'+(next?'<div class="action"><button class="btn primary" data-done="'+esc(next.id)+'">MARK DONE</button><button class="btn" data-focus="'+esc(next.id)+'">FOCUS</button></div>':"");
- $("todayCount").textContent=today.length+" active"; $("todayList").innerHTML=today.map(card).join("")||'<div class="empty">No active TODAY tasks.</div>';
- $("waitingSnapshot").innerHTML=waiting.slice(0,4).map(card).join("")||'<div class="empty">Nothing waiting.</div>';
- $("careerSnapshot").innerHTML=career.slice(0,4).map(card).join("")||'<div class="empty">No active career opportunities.</div>';
- let rec=0; money.forEach(t=>{if(/receivable|pending|unpaid|due/i.test(payment(t)))rec+=amount(t)});
- $("moneySnapshot").innerHTML='<div class="row"><div><div class="name">Receivable</div><div class="meta">Expected money, not cash</div></div><strong>PKR '+rec.toLocaleString("en-PK")+'</strong></div><div class="row"><div><div class="name">Confirmed cash</div><div class="meta">Current confirmed ledger</div></div><strong>PKR 3,400</strong></div>';
- $("scholarshipSnapshot").innerHTML='<div class="queue-item"><div class="queue-name">UNSW International Scholarships</div><div class="meta">30 Oct 2026 · nearest target</div></div><div class="meta">Next: Open Doors Russia · 1 Nov 2026</div>';
- $("todayFull").innerHTML=today.map(card).join("")||'<div class="empty">No active TODAY items.</div>';
- $("waitingFull").innerHTML=waiting.map(card).join("")||'<div class="empty">Nothing waiting.</div>';
- $("careerFull").innerHTML=career.map(card).join("")||'<div class="empty">No active career opportunities.</div>';
- $("moneyFull").innerHTML=money.map(t=>'<div class="queue-item"><div class="queue-name">'+esc(t.name)+'</div><div class="meta">PKR '+amount(t).toLocaleString("en-PK")+' · '+esc(payment(t))+'</div></div>').join("")||'<div class="empty">No active money items.</div>';
- $("scholarshipFull").innerHTML='<div class="queue-item"><div class="queue-name">UNSW International Scholarships</div><div class="meta">30 Oct 2026 · first target</div></div><div class="queue-item"><div class="queue-name">Open Doors Russia</div><div class="meta">1 Nov 2026</div></div><div class="queue-item"><div class="queue-name">Friedrich Ebert Foundation</div><div class="meta">30 Nov 2026 · verify eligibility</div></div>';
- $("learningFull").innerHTML='<div class="queue-item"><div class="queue-name">QA-01 → QA-16</div><div class="meta">One lesson per day · no jumping ahead</div></div>';
- $("growthFull").innerHTML='<div class="queue-item"><div class="queue-name">Personal Branding + Home Services</div><div class="meta">One growth project. Higher priorities come first.</div></div>';
- $("reviewFull").innerHTML='<div class="row"><div class="name">Active TODAY</div><strong>'+today.length+'</strong></div><div class="row"><div class="name">Overdue</div><strong>'+allTasks().filter(t=>active(t)&&dueState(t)==="OVERDUE").length+'</strong></div><div class="row"><div class="name">Waiting</div><strong>'+waiting.length+'</strong></div><div class="row"><div class="name">Receivable</div><strong>PKR '+rec.toLocaleString("en-PK")+'</strong></div>';
+function load(){try{let s=JSON.parse(localStorage.getItem(LS));return s||fresh()}catch(e){return fresh()}}
+let state=load();
+function save(){localStorage.setItem(LS,JSON.stringify(state))}
+function theme(){document.documentElement.style.setProperty("--accent","#22c55e");document.body.dataset.theme=state.theme;let b=document.getElementById("themeBtn");if(b)b.textContent=state.theme==="dark"?"☾ Dark":"☀ Light"}
+function statusText(t){return String(t?.status?.status||"active")}
+function due(t){return t?.due_date?new Date(Number(t.due_date)):null}
+function dueState(t){let d=due(t);if(!d)return"";let n=new Date(day()+"T00:00:00"),x=new Date(d);x.setHours(0,0,0,0);let q=Math.round((x-n)/86400000);return q<0?"OVERDUE":q===0?"DUE TODAY":q===1?"DUE TOMORROW":"DUE "+x.toLocaleDateString("en-PK",{day:"numeric",month:"short"})}
+function taskCard(t,extra=""){let p=t?.priority?.priority||"",d=dueState(t);return '<div class="row"><div style="min-width:0"><div class="name">'+esc(t.name)+'</div><div class="meta">'+esc(statusText(t))+(d?" · "+esc(d):"")+(p?" · "+esc(p):"")+extra+'</div></div><button class="btn" data-done="'+esc(t.id)+'">DONE</button></div>'}
+function decision(){return allTasks().filter(active).sort((a,b)=>{let r=x=>x==="urgent"?0:x==="high"?1:x==="normal"?2:3;let q=r(a?.priority?.priority||"normal")-r(b?.priority?.priority||"normal");if(q)return q;return num(a.due_date||Infinity)-num(b.due_date||Infinity)}).find(t=>dueState(t)==="OVERDUE")||allTasks().filter(active).find(t=>dueState(t)==="DUE TODAY")||allTasks().filter(active)[0]}
+const escStatus=x=>String(x||"").toLowerCase();
+function renderHome(){
+ let td=tasks("today"),wa=tasks("waiting"),ca=tasks("career"),mo=tasks("money"),n=decision(),rec=0;
+ mo.forEach(t=>{let a=num(cf(t,"Amount")?.value),p=String(cf(t,"Payment Status")?.value||"");if(/pending|unpaid|due|receivable/i.test(p))rec+=a});
+ document.getElementById("kpis").innerHTML=[
+ ["TODAY",td.length,"active tasks"],["OVERDUE",allTasks().filter(t=>active(t)&&dueState(t)==="OVERDUE").length,"needs action"],
+ ["WAITING",wa.length,"follow-up queue"],["CAREER",ca.length,"active pipeline"]].map(x=>'<div class="kpi"><div class="kpi-label">'+x[0]+'</div><div class="kpi-value">'+x[1]+'</div><div class="kpi-note">'+x[2]+'</div></div>').join("");
+ document.getElementById("nowCard").innerHTML='<div class="eyebrow">WHAT MATTERS NOW</div><div class="hero-title">'+esc(n?.name||"No active task")+'</div><div class="hero-meta">'+(n?esc(statusText(n))+" · "+esc(dueState(n)||"no due date")+" · "+esc(n?.priority?.priority||"normal"):"ClickUp has no active tasks.")+'</div>'+(n?'<div class="action"><button class="btn primary" data-done="'+esc(n.id)+'">MARK DONE</button><button class="btn" data-focus="'+esc(n.id)+'">FOCUS</button></div>':"");
+ document.getElementById("todayCount").textContent=td.length+" active";document.getElementById("todayList").innerHTML=td.map(taskCard).join("")||'<div class="empty">No active TODAY tasks.</div>';
+ document.getElementById("waitingSnapshot").innerHTML=wa.slice(0,3).map(taskCard).join("")||'<div class="empty">Nothing waiting.</div>';
+ document.getElementById("careerSnapshot").innerHTML=ca.slice(0,3).map(taskCard).join("")||'<div class="empty">No active career items.</div>';
+ document.getElementById("moneySnapshot").innerHTML='<div class="row"><div><div class="name">Receivable</div><div class="meta">Expected money, not cash</div></div><strong>'+money(rec)+'</strong></div><div class="row"><div><div class="name">Confirmed cash</div><div class="meta">PKR 45,000 salary − PKR 41,600 recorded expenses</div></div><strong>'+money(3400)+'</strong></div>';
+ document.getElementById("scholarshipSnapshot").innerHTML=state.scholarships.slice(0,2).map(s=>'<div class="queue-item"><div class="queue-name">'+esc(s.name)+'</div><div class="meta">'+esc(s.deadline)+' · '+daysUntil(s.deadline)+' days · '+esc(s.status)+'</div></div>').join("");
  renderSchedule();
 }
-function showResult(html,ok){const o=$("commandResult");o.classList.add("show");o.innerHTML='<strong>Operator:</strong> '+html+(ok===false?'<div class="meta" style="color:var(--red);margin-top:5px">No ClickUp change was made.</div>':"");}
-async function callOperator(body){
- const key=localStorage.getItem(KEY); if(!key)throw Error("Enter the Command Center access key first.");
- const r=await fetch(OP,{method:"POST",headers:{"Content-Type":"application/json","X-Command-Center-Key":key},body:JSON.stringify(body)});
- const d=await r.json().catch(()=>({})); if(!r.ok||d.ok===false)throw Error(d.error||"Operator request failed"); return d;
+function currentBlock(){let m=mins();return state.timetable.findIndex(b=>{let s=+b.start.split(":")[0]*60+ +b.start.split(":")[1],e=+b.end.split(":")[0]*60+ +b.end.split(":")[1];return s<e?m>=s&&m<e:m>=s||m<e})}
+function log(){let k=day();if(!state.dailyLog[k])state.dailyLog[k]={blocks:{},checkin:false};return state.dailyLog[k]}
+function stats(){let l=log(),c=0,mi=0,sk=0;state.timetable.forEach(b=>{let s=l.blocks[b.id];if(s==="completed")c++;if(s==="missed")mi++;if(s==="skipped")sk++});return{c,mi,sk,r:state.timetable.length-c-mi-sk,pct:state.timetable.length?Math.round(c/state.timetable.length*100):0}}
+function cycle(id){let l=log(),s=l.blocks[id]||"planned";l.blocks[id]={planned:"completed",completed:"missed",missed:"skipped",skipped:"planned"}[s];save();renderView()}
+function renderSchedule(){let el=document.getElementById("timeline");if(!el)return;let idx=currentBlock();el.innerHTML=state.timetable.map((b,i)=>'<div class="slot '+(i===idx?"now":"")+'"><div class="slot-time">'+b.start+"–"+b.end+'</div><div>'+esc(b.label)+'</div><div class="slot-state">'+(i===idx?"NOW":i===idx+1?"NEXT":"PLANNED")+'</div></div>').join("");let p=document.getElementById("progressText");if(p)p.textContent=idx>=0?"NOW: "+state.timetable[idx].label:"Schedule"}
+function renderToday(){let ds=stats(),active=state.timetable[currentBlock()];document.getElementById("todayFull").innerHTML='<div class="grid g2"><div class="card"><h2>⚡ TODAY EXECUTION</h2>'+tasks("today").map(taskCard).join("")+'<div class="inline-form"><input id="newTask" placeholder="Add local task…"><button class="btn primary" id="addTask">Add</button></div></div><div class="card"><h2>⏱ RIGHT NOW</h2><div class="hero-title">'+esc(active?.label||"No active block")+'</div><div class="meta">Current timetable block</div><div class="progress" style="margin-top:12px"><i style="width:'+ds.pct+'%"></i></div><div class="meta" style="margin-top:6px">'+ds.c+' completed · '+ds.mi+' missed · '+ds.sk+' skipped · '+ds.r+' remaining</div></div></div>'}
+function renderTimetable(){let ds=stats(),idx=currentBlock();document.getElementById("timetableFull").innerHTML='<h2>⏱ TIMETABLE · '+esc(dateLabel())+'</h2><div class="progress"><i style="width:'+ds.pct+'%"></i></div><div class="meta" style="margin:7px 0 12px">Daily execution: '+ds.pct+'% · Completed '+ds.c+' · Missed '+ds.mi+' · Skipped '+ds.sk+'</div><div class="timeline">'+state.timetable.map((b,i)=>{let s=log().blocks[b.id]||"planned";return '<div class="slot '+(i===idx?"now":"")+'" style="grid-template-columns:92px 1fr auto"><div class="slot-time">'+b.start+"–"+b.end+'</div><div><strong>'+esc(b.label)+'</strong><div class="meta">'+s.toUpperCase()+'</div></div><button class="btn small" data-cycle="'+b.id+'">'+(s==="planned"?"✓ Complete":s==="completed"?"↺ Mark missed":s==="missed"?"→ Skip":"↺ Reset")+'</button></div>'}).join("")+'</div><div class="inline-form"><input id="tbStart" placeholder="Start HH:MM"><input id="tbEnd" placeholder="End HH:MM"><input id="tbLabel" placeholder="Block label"><button class="btn primary" id="addBlock">Add block</button></div>'}
+function mstats(){let exp=state.money.expenses.reduce((a,x)=>a+num(x.amount),0),rec=state.money.receivables.filter(x=>x.status!=="received").reduce((a,x)=>a+num(x.amount),0),pay=state.money.payables.filter(x=>x.status!=="paid").reduce((a,x)=>a+num(x.amount),0);return{cash:num(state.money.income)-exp,exp,rec,pay}}
+function renderMoney(){let m=mstats();document.getElementById("moneyFull").innerHTML='<div class="grid g4"><div class="kpi"><div class="kpi-label">CASH AVAILABLE</div><div class="kpi-value">'+money(m.cash)+'</div></div><div class="kpi"><div class="kpi-label">RECEIVABLE</div><div class="kpi-value">'+money(m.rec)+'</div></div><div class="kpi"><div class="kpi-label">PAYABLE</div><div class="kpi-value">'+money(m.pay)+'</div></div><div class="kpi"><div class="kpi-label">EXPENSES</div><div class="kpi-value">'+money(m.exp)+'</div></div></div><div class="grid g2 section"><div class="card"><h2>INCOME / EXPENSES</h2><div class="row"><span>Confirmed income</span><strong>'+money(state.money.income)+'</strong></div>'+state.money.expenses.map(x=>'<div class="row"><span>'+esc(x.title)+'</span><span>'+money(x.amount)+' <button class="x" data-delexp="'+x.id+'">✕</button></span></div>').join("")+'<div class="inline-form"><input id="income" type="number" placeholder="Add income"><input id="expTitle" placeholder="Expense"><input id="expAmt" type="number" placeholder="Amount"><button class="btn primary" id="addMoney">Add</button></div></div><div class="card"><h2>RECEIVABLES / PAYABLES</h2>'+state.money.receivables.map(x=>'<div class="row"><div><strong>'+esc(x.person)+'</strong><div class="meta">'+esc(x.reason)+'</div></div><div>'+money(x.amount)+' '+(x.status==="received"?'<span class="pill green">RECEIVED</span>':'<button class="btn small" data-recv="'+x.id+'">Received</button>')+'</div></div>').join("")+state.money.payables.map(x=>'<div class="row"><span>'+esc(x.creditor)+'</span><span>'+money(x.amount)+' <button class="btn small" data-paid="'+x.id+'">Paid</button></span></div>').join("")+'<div class="inline-form"><input id="recPerson" placeholder="From whom"><input id="recReason" placeholder="Reason"><input id="recAmt" type="number" placeholder="Amount"><button class="btn primary" id="addRec">Add receivable</button></div></div></div>'}
+function renderWaiting(){document.getElementById("waitingFull").innerHTML='<h2>⏳ WAITING ON SOMEONE</h2>'+state.waiting.map(w=>'<div class="row"><div><strong>'+esc(w.person)+'</strong><div class="meta">'+esc(w.expected)+' · '+money(w.amount)+' · follow-up '+esc(w.nextFollowup)+'</div></div><div><span class="pill '+(daysUntil(w.nextFollowup)<0?"red":"amber")+'">'+(daysUntil(w.nextFollowup)<0?"OVERDUE":daysUntil(w.nextFollowup)===0?"TODAY":"UPCOMING")+'</span> <button class="btn small" data-waitdone="'+w.id+'">Done</button></div></div>').join("")+'<div class="inline-form"><input id="wPerson" placeholder="Person/company"><input id="wExpected" placeholder="What’s expected"><input id="wAmt" type="number" placeholder="Amount"><input id="wDate" type="date"><button class="btn primary" id="addWait">Add</button></div>'}
+function renderScholarship(){let a=[...state.scholarships].sort((x,y)=>(x.status==="active"?-1:y.status==="active"?1:0)||(daysUntil(x.deadline)-daysUntil(y.deadline)));document.getElementById("scholarshipFull").innerHTML='<h2>🎓 SCHOLARSHIP QUEUE · ONE ACTIVE AT A TIME</h2>'+a.map(s=>'<div class="priority '+(s.status==="active"?"":"o")+'"><span class="pill '+(s.status==="active"?"red":"purple")+'">'+s.status.toUpperCase()+'</span><h3>'+esc(s.name)+'</h3><div class="meta">Deadline '+esc(s.deadline)+' · '+daysUntil(s.deadline)+' days · '+esc(s.notes)+'</div><div class="action">'+(s.status!=="active"?'<button class="btn small" data-schactivate="'+s.id+'">Make active</button>':'<button class="btn small primary" data-schsubmit="'+s.id+'">Mark submitted</button>')+'<button class="x" data-schdel="'+s.id+'">✕</button></div></div>').join("")+'<div class="inline-form"><input id="schName" placeholder="Scholarship"><input id="schDate" type="date"><input id="schNotes" placeholder="Notes"><button class="btn primary" id="addSch">Add</button></div>'}
+const stages=["researching","ready","applied","followup","interview","offer"];
+function renderCareer(){let counts=Object.fromEntries(stages.map(s=>[s,state.career.filter(x=>x.stage===s).length]));document.getElementById("careerFull").innerHTML='<h2>💼 CAREER PIPELINE</h2><div class="grid g4">'+stages.map(s=>'<div class="kpi"><div class="kpi-label">'+s+'</div><div class="kpi-value">'+counts[s]+'</div></div>').join("")+'</div><div class="section">'+state.career.map(c=>'<div class="row"><div><strong>'+esc(c.position)+'</strong><div class="meta">'+esc(c.company)+' · '+esc(c.notes)+'</div></div><select data-stage="'+c.id+'">'+stages.map(s=>'<option '+(s===c.stage?"selected":"")+'>'+s+'</option>').join("")+'</select></div>').join("")+'</div><div class="inline-form"><input id="carPos" placeholder="Position"><input id="carCo" placeholder="Company"><input id="carNote" placeholder="Next action"><button class="btn primary" id="addCareer">Add</button></div>'}
+function renderLearning(){let l=state.learning.lessons,c=l.filter(x=>x.status==="completed").length,cur=l.find(x=>x.status==="in_progress");document.getElementById("learningFull").innerHTML='<h2>📖 DAILY LEARNING · QA-01 → QA-16</h2><div class="progress"><i style="width:'+Math.round(c/l.length*100)+'%"></i></div><div class="meta" style="margin:6px 0 12px">'+c+' / '+l.length+' completed · one lesson per day · no jumping ahead</div>'+(cur?'<div class="priority b"><span class="pill blue">TODAY</span><h3>'+cur.id+' — <input data-lessontitle="'+cur.id+'" value="'+esc(cur.title)+'" style="background:transparent;border:0;border-bottom:1px dashed var(--line);color:inherit"></h3><button class="btn primary" data-lessondone="'+cur.id+'">Mark today complete</button></div>':'<div class="empty">All 16 lessons completed.</div>')+'<div class="queue">'+l.map(x=>'<div class="queue-item"><div class="queue-name">'+x.id+' — '+esc(x.title)+'</div><div class="meta">'+x.status+'</div></div>').join("")+'</div>'}
+function renderGrowth(){let g=state.growth,d=g.steps.filter(x=>x.done).length;document.getElementById("growthFull").innerHTML='<h2>🚀 ACTIVE GROWTH PROJECT · ONE AT A TIME</h2><h3>'+esc(g.title)+'</h3><div class="meta">'+d+' / '+g.steps.length+' steps done</div>'+g.steps.map(s=>'<label class="row"><span><input type="checkbox" data-grow="'+s.id+'" '+(s.done?"checked":"")+'>'+esc(s.text)+'</span><button class="x" data-growdel="'+s.id+'">✕</button></label>').join("")+'<div class="inline-form"><input id="growStep" placeholder="Add step"><button class="btn primary" id="addGrow">Add</button></div><div class="warn" style="margin-top:12px">Growth must not displace salary stability, urgent money recovery, scholarship deadlines, family obligations, or Islamic/Quran learning.</div>'}
+function renderWeekly(){let dates=[];let p=new Date(day()+"T00:00:00"),dow=p.getDay();p.setDate(p.getDate()+(dow===0?-6:1-dow));for(let i=0;i<7;i++){dates.push(new Date(p));p.setDate(p.getDate()+1)}let c=0,mi=0,tr=0;dates.forEach(d=>{let l=state.dailyLog[d.toISOString().slice(0,10)];if(l?.checkin)tr++;Object.values(l?.blocks||{}).forEach(s=>{if(s==="completed")c++;if(s==="missed")mi++})});let total=c+mi,pc=total?Math.round(c/total*100):0;document.getElementById("reviewFull").innerHTML='<h2>📊 WEEKLY REVIEW</h2><div class="grid g3"><div class="kpi"><div class="kpi-label">DAYS TRACKED</div><div class="kpi-value">'+tr+'/7</div></div><div class="kpi"><div class="kpi-label">COMPLETED BLOCKS</div><div class="kpi-value">'+c+'</div></div><div class="kpi"><div class="kpi-label">EXECUTION</div><div class="kpi-value">'+pc+'%</div></div></div><div class="priority p" style="margin-top:12px">'+(total?("Execution this week is <strong>"+pc+"%</strong>. "+(pc<60?"Reduce schedule before adding more.":pc>=80?"Maintain structure and inspect recurring misses.":"Keep the plan stable and improve one weak block.") ):"No timetable history recorded yet. Mark blocks daily to generate a real weekly finding.")+'</div>'}
+function renderArchive(){document.getElementById("archiveFull").innerHTML='<h2>🗄 ARCHIVE</h2>'+state.archive.map(a=>'<div class="row"><div><strong>'+esc(a.title)+'</strong><div class="meta">'+esc(a.category)+' · '+esc(a.date)+'</div></div></div>').join("")||'<div class="empty">Nothing archived yet.</div>'}
+function renderView(){
+  ["home","today","money","waiting","scholarship","career","learning","growth","review","timetable","archive"].forEach(v=>document.getElementById("view-"+v)?.classList.toggle("active",v===activeView));
+  document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.view===activeView));
+  if(activeView==="home")renderHome();if(activeView==="today")renderToday();if(activeView==="money")renderMoney();if(activeView==="waiting")renderWaiting();if(activeView==="scholarship")renderScholarship();if(activeView==="career")renderCareer();if(activeView==="learning")renderLearning();if(activeView==="growth")renderGrowth();if(activeView==="review")renderWeekly();if(activeView==="timetable")renderTimetable();if(activeView==="archive")renderArchive();wire();
 }
-async function command(){
- const q=$("commandInput").value.trim(); if(!q)return; showResult("planning…");
- try{const d=await callOperator({mode:"plan",command:q});pendingCommand=q;showResult(esc(d.summary||"No action proposed.")+(d.needsConfirmation?'<div class="action"><button class="btn primary" id="confirmCmd">CONFIRM &amp; EXECUTE</button><button class="btn" id="cancelCmd">CANCEL</button></div>':""),true);}
- catch(e){showResult(esc(e.message),false)}
+function wire(){
+ document.querySelectorAll(".nav button").forEach(b=>b.onclick=()=>{activeView=b.dataset.view;renderView()});
+ document.querySelectorAll("[data-done]").forEach(b=>b.onclick=()=>complete(b.dataset.done));
+ document.querySelectorAll("[data-focus]").forEach(b=>b.onclick=()=>{document.getElementById("commandInput").value="Focus on: "+(allTasks().find(t=>t.id===b.dataset.focus)?.name||"selected task");document.getElementById("commandInput").focus()});
+ document.querySelectorAll("[data-cycle]").forEach(b=>b.onclick=()=>cycle(b.dataset.cycle));
+ document.getElementById("addTask")?.addEventListener("click",()=>{let x=document.getElementById("newTask").value.trim();if(x){state.archive=state.archive;save();}});
+ document.getElementById("addBlock")?.addEventListener("click",()=>{let a=document.getElementById("tbStart").value,b=document.getElementById("tbEnd").value,l=document.getElementById("tbLabel").value.trim();if(a&&b&&l){state.timetable.push({id:uid("tb"),start:a,end:b,label:l});save();renderView()}});
+ document.querySelectorAll("[data-delexp]").forEach(b=>b.onclick=()=>{state.money.expenses=state.money.expenses.filter(x=>x.id!==b.dataset.delexp);save();renderView()});
+ document.getElementById("addMoney")?.addEventListener("click",()=>{let inc=num(document.getElementById("income").value),t=document.getElementById("expTitle").value.trim(),a=num(document.getElementById("expAmt").value);if(inc)state.money.income+=inc;if(t&&a)state.money.expenses.unshift({id:uid("e"),title:t,amount:a});save();renderView()});
+ document.querySelectorAll("[data-recv]").forEach(b=>b.onclick=()=>{let r=state.money.receivables.find(x=>x.id===b.dataset.recv);if(r){r.status="received";state.money.income+=num(r.amount);save();renderView()}});
+ document.querySelectorAll("[data-paid]").forEach(b=>b.onclick=()=>{let p=state.money.payables.find(x=>x.id===b.dataset.paid);if(p){p.status="paid";save();renderView()}});
+ document.getElementById("addRec")?.addEventListener("click",()=>{let p=document.getElementById("recPerson").value.trim(),r=document.getElementById("recReason").value.trim(),a=num(document.getElementById("recAmt").value);if(p&&a){state.money.receivables.unshift({id:uid("r"),person:p,reason:r,amount:a,status:"pending"});save();renderView()}});
+ document.querySelectorAll("[data-waitdone]").forEach(b=>b.onclick=()=>{let w=state.waiting.find(x=>x.id===b.dataset.waitdone);if(w){w.status="completed";save();renderView()}});
+ document.getElementById("addWait")?.addEventListener("click",()=>{let p=document.getElementById("wPerson").value.trim(),e=document.getElementById("wExpected").value.trim(),a=num(document.getElementById("wAmt").value),d=document.getElementById("wDate").value;if(p&&e){state.waiting.unshift({id:uid("w"),person:p,expected:e,amount:a,nextFollowup:d,status:"waiting"});save();renderView()}});
+ document.querySelectorAll("[data-schactivate]").forEach(b=>b.onclick=()=>{state.scholarships.forEach(s=>{if(s.status==="active")s.status="queued"});let s=state.scholarships.find(x=>x.id===b.dataset.schactivate);if(s)s.status="active";save();renderView()});
+ document.querySelectorAll("[data-schsubmit]").forEach(b=>b.onclick=()=>{let s=state.scholarships.find(x=>x.id===b.dataset.schsubmit);if(!s)return;state.archive.unshift({title:s.name,category:"SCHOLARSHIP",date:day()});state.scholarships=state.scholarships.filter(x=>x.id!==s.id);let n=state.scholarships.sort((a,b)=>daysUntil(a.deadline)-daysUntil(b.deadline))[0];if(n)n.status="active";save();renderView()});
+ document.querySelectorAll("[data-schdel]").forEach(b=>b.onclick=()=>{state.scholarships=state.scholarships.filter(x=>x.id!==b.dataset.schdel);save();renderView()});
+ document.getElementById("addSch")?.addEventListener("click",()=>{let n=document.getElementById("schName").value.trim(),d=document.getElementById("schDate").value,no=document.getElementById("schNotes").value.trim();if(n){state.scholarships.push({id:uid("sch"),name:n,deadline:d,notes:no,status:state.scholarships.some(x=>x.status==="active")?"queued":"active"});save();renderView()}});
+ document.getElementById("addCareer")?.addEventListener("click",()=>{let p=document.getElementById("carPos").value.trim(),c=document.getElementById("carCo").value.trim(),n=document.getElementById("carNote").value.trim();if(p&&c){state.career.unshift({id:uid("c"),position:p,company:c,notes:n,stage:"researching"});save();renderView()}});
+ document.querySelectorAll("[data-stage]").forEach(s=>s.onchange=()=>{let c=state.career.find(x=>x.id===s.dataset.stage);if(c){c.stage=s.value;save()}});
+ document.querySelectorAll("[data-lessondone]").forEach(b=>b.onclick=()=>{let i=state.learning.lessons.findIndex(x=>x.id===b.dataset.lessondone);if(i>=0){state.learning.lessons[i].status="completed";state.learning.lessons[i].dateCompleted=day();if(state.learning.lessons[i+1])state.learning.lessons[i+1].status="in_progress";save();renderView()}});
+ document.querySelectorAll("[data-lessontitle]").forEach(x=>x.onchange=()=>{let l=state.learning.lessons.find(y=>y.id===x.dataset.lessontitle);if(l){l.title=x.value;save()}});
+ document.querySelectorAll("[data-grow]").forEach(x=>x.onchange=()=>{let s=state.growth.steps.find(y=>y.id===x.dataset.grow);if(s){s.done=x.checked;save();renderView()}});
+ document.querySelectorAll("[data-growdel]").forEach(b=>b.onclick=()=>{state.growth.steps=state.growth.steps.filter(x=>x.id!==b.dataset.growdel);save();renderView()});
+ document.getElementById("addGrow")?.addEventListener("click",()=>{let x=document.getElementById("growStep").value.trim();if(x){state.growth.steps.push({id:uid("g"),text:x,done:false});save();renderView()}});
+ document.getElementById("themeBtn")?.addEventListener("click",()=>{state.theme=state.theme==="dark"?"light":"dark";save();theme()});
 }
-async function executePending(){
- if(!pendingCommand)return;
- showResult("executing…");
- try{const d=await callOperator({mode:"execute",command:pendingCommand,confirm:true});saveAction(pendingCommand,d);pendingCommand="";showResult(esc(d.message||"Command executed successfully."),true);await connect();}
- catch(e){showResult(esc(e.message),false)}
-}
-function saveAction(command,result){try{const a=JSON.parse(localStorage.getItem(LOG)||"[]");a.unshift({at:new Date().toISOString(),command,message:result.message||""});localStorage.setItem(LOG,JSON.stringify(a.slice(0,20)))}catch(e){}}
-async function complete(id){
- try{showResult("updating ClickUp…");const d=await callOperator({mode:"execute",command:"complete "+id,confirm:true});saveAction("complete "+id,d);showResult(esc(d.message||"Task completed in ClickUp."));await connect();}
- catch(e){showResult(esc("ClickUp update failed: "+e.message),false)}
-}
-async function connect(){
- const st=$("status"),key=localStorage.getItem(KEY);
- if(!key){st.textContent="● Access key required";st.classList.add("error");$("connectionPanel").style.display="block";return false}
- st.textContent="● Syncing ClickUp…";st.classList.remove("error");
- const c=new AbortController(),timer=setTimeout(()=>c.abort(),12000);
- try{const r=await fetch(API,{headers:{"X-Command-Center-Key":key},cache:"no-store",signal:c.signal});const txt=await r.text();let d;try{d=JSON.parse(txt)}catch(e){throw Error("API returned non-JSON HTTP "+r.status)}if(r.status===401){localStorage.removeItem(KEY);throw Error("Access key rejected")}if(!r.ok||!d.ok)throw Error(d.error||("API HTTP "+r.status));DATA=d;$("connectionPanel").style.display="none";st.textContent="● LIVE · ClickUp connected";render();return true}
- catch(e){st.textContent="● Connection error";st.classList.add("error");$("connectionPanel").style.display="block";$("nowCard").innerHTML='<div class="eyebrow">SYSTEM ALERT</div><div class="hero-title">ClickUp connection needs attention.</div><div class="hero-meta">'+esc(e.name==="AbortError"?"ClickUp API timed out after 12 seconds.":e.message)+'</div>';return false}
- finally{clearTimeout(timer)}
-}
-document.addEventListener("click",e=>{
- const b=e.target.closest("button");if(!b)return;
- if(b.dataset.view){document.querySelectorAll(".nav button").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".view").forEach(x=>x.classList.toggle("active",x.id==="view-"+b.dataset.view));return}
- if(b.dataset.done){complete(b.dataset.done);return}
- if(b.id==="confirmCmd"){executePending();return}
- if(b.id==="cancelCmd"){pendingCommand="";$("commandResult").classList.remove("show");return}
- if(b.dataset.focus){$("commandInput").value="Focus on: "+(allTasks().find(t=>t.id===b.dataset.focus)?.name||"selected task");$("commandInput").focus();return}
-});
-$("commandBtn").addEventListener("click",command);
-$("connectBtn").addEventListener("click",()=>{const v=$("accessKeyInput").value.trim();if(v){localStorage.setItem(KEY,v);connect()}});
-$("retryBtn").addEventListener("click",connect);
-$("accessKeyInput").addEventListener("keydown",e=>{if(e.key==="Enter")$("connectBtn").click()});
-$("commandInput").addEventListener("keydown",e=>{if(e.key==="Enter")command()});
-window.addEventListener("error",e=>{const d=$("bootDiag");if(d)d.textContent="FRONTEND ERROR · "+e.message});
-$("bootDiag").textContent="FRONTEND LOADED · V2 ACTION + DECISION LAYER";
-clock();setInterval(clock,1000);connect();setInterval(connect,60000);
+async function op(body){let key=localStorage.getItem(ACCESS);if(!key)throw Error("Enter the Command Center access key first.");let r=await fetch(OP,{method:"POST",headers:{"Content-Type":"application/json","X-Command-Center-Key":key},body:JSON.stringify(body)}),d=await r.json().catch(()=>({}));if(!r.ok||d.ok===false)throw Error(d.error||"Operator request failed");return d}
+async function command(){let q=document.getElementById("commandInput").value.trim();if(!q)return;show("planning…");try{let d=await op({mode:"plan",command:q});pendingCommand=q;show(esc(d.summary||"No action proposed.")+(d.needsConfirmation?'<div class="action"><button class="btn primary" id="confirmCmd">CONFIRM & EXECUTE</button><button class="btn" id="cancelCmd">CANCEL</button></div>':""));}catch(e){show(esc(e.message),false)}}
+async function execute(){if(!pendingCommand)return;show("executing…");try{let d=await op({mode:"execute",command:pendingCommand,confirm:true});pendingCommand="";show(esc(d.message||"Command executed successfully."));await connect()}catch(e){show(esc(e.message),false)}}
+async function complete(id){show("updating ClickUp…");try{let d=await op({mode:"execute",command:"complete "+id,confirm:true});show(esc(d.message||"Task completed in ClickUp."));await connect()}catch(e){show(esc(e.message),false)}}
+function show(x,ok=true){let o=document.getElementById("commandResult");o.classList.add("show");o.innerHTML="<strong>Operator:</strong> "+x+(ok===false?'<div class="meta" style="color:var(--red);margin-top:5px">No ClickUp change was made.</div>':"")}
+async function connect(){let key=localStorage.getItem(ACCESS),st=document.getElementById("status");if(!key){st.textContent="● Access key required";st.classList.add("error");document.getElementById("connectionPanel").style.display="block";return}st.textContent="● Syncing ClickUp…";try{let c=new AbortController(),tm=setTimeout(()=>c.abort(),12000),r=await fetch(API,{headers:{"X-Command-Center-Key":key},cache:"no-store",signal:c.signal}),d=await r.json();clearTimeout(tm);if(r.status===401){localStorage.removeItem(ACCESS);throw Error("Access key rejected")}if(!r.ok||!d.ok)throw Error(d.error||"ClickUp connection failed");DATA=d;document.getElementById("connectionPanel").style.display="none";st.textContent="● LIVE · ClickUp connected";renderHome()}catch(e){st.textContent="● Connection error";st.classList.add("error");document.getElementById("connectionPanel").style.display="block";document.getElementById("nowCard").innerHTML='<div class="eyebrow">SYSTEM ALERT</div><div class="hero-title">ClickUp connection needs attention.</div><div class="hero-meta">'+esc(e.name==="AbortError"?"ClickUp API timed out after 12 seconds.":e.message)+'</div>'}}
+document.addEventListener("click",e=>{let b=e.target.closest("button");if(!b)return;if(b.id==="confirmCmd")execute();if(b.id==="cancelCmd"){pendingCommand="";document.getElementById("commandResult").classList.remove("show")}});
+document.getElementById("commandBtn").onclick=command;document.getElementById("connectBtn").onclick=()=>{let v=document.getElementById("accessKeyInput").value.trim();if(v){localStorage.setItem(ACCESS,v);connect()}};document.getElementById("retryBtn").onclick=connect;document.getElementById("accessKeyInput").onkeydown=e=>{if(e.key==="Enter")document.getElementById("connectBtn").click()};document.getElementById("commandInput").onkeydown=e=>{if(e.key==="Enter")command()};
+setInterval(()=>{document.getElementById("clock").textContent=timeLabel();document.getElementById("date").textContent=dateLabel();if(activeView==="home")renderSchedule()},1000);
+theme();document.getElementById("clock").textContent=timeLabel();document.getElementById("date").textContent=dateLabel();renderView();connect();setInterval(connect,60000);
 })();
 </script>
