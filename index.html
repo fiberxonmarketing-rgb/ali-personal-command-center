@@ -1313,16 +1313,29 @@
 
   function pakistanDateObject(d=new Date()) {
     const p = pakistanParts(d);
-    return new Date(Number(p.year), Number(p.month)-1, Number(p.day));
+    return new Date(Date.UTC(Number(p.year), Number(p.month)-1, Number(p.day)));
+  }
+
+  function pakistanFormat(d=new Date(), options={}) {
+    return new Intl.DateTimeFormat("en-PK", { timeZone: PAKISTAN_TIMEZONE, ...options }).format(d);
+  }
+
+  function pakistanNowDate() {
+    const p = pakistanParts(new Date());
+    return {
+      year: Number(p.year), month: Number(p.month), day: Number(p.day),
+      hour: Number(p.hour), minute: Number(p.minute), second: Number(p.second)
+    };
   }
 
   function localDateKey(d=new Date()) { return pakistanDateKey(d); }
 
   function weekMonday(d=new Date()) {
-    const x = pakistanDateObject(d);
-    const day = x.getDay();
+    const p = pakistanNowDate();
+    const x = new Date(Date.UTC(p.year, p.month-1, p.day));
+    const day = x.getUTCDay();
     const diff = (day===0 ? -6 : 1-day);
-    x.setDate(x.getDate()+diff);
+    x.setUTCDate(x.getUTCDate()+diff);
     return x;
   }
   function getWeekKey(d=new Date()) { return localDateKey(weekMonday(d)); }
@@ -1351,9 +1364,9 @@
     const now=new Date();
     document.getElementById("liveClock").textContent=new Intl.DateTimeFormat("en-PK", {timeZone:PAKISTAN_TIMEZONE, hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:true}).format(now);
     document.getElementById("liveDate").textContent=new Intl.DateTimeFormat("en-PK", {timeZone:PAKISTAN_TIMEZONE, weekday:"long",year:"numeric",month:"long",day:"numeric"}).format(now);
-    const monday=weekMonday(now), sunday=new Date(monday); sunday.setDate(sunday.getDate()+6);
+    const monday=weekMonday(now), sunday=new Date(monday); sunday.setUTCDate(sunday.getUTCDate()+6);
     document.getElementById("weekRange").textContent =
-      monday.toLocaleDateString("en-PK", {month:"short",day:"numeric"})+" – "+sunday.toLocaleDateString("en-PK", {month:"short",day:"numeric",year:"numeric"});
+      monday.toLocaleDateString("en-PK", {timeZone:"UTC",month:"short",day:"numeric"})+" – "+sunday.toLocaleDateString("en-PK", {timeZone:"UTC",month:"short",day:"numeric",year:"numeric"});
     const idx=currentScheduleIndex(now), list=document.getElementById("scheduleList");
     const log=getLog(), today=localDateKey(now), day=log[today]||{blocks:{}};
     list.innerHTML=WEEKLY_SCHEDULE.map((r,i)=>{
@@ -1373,7 +1386,7 @@
     const now=new Date(), monday=weekMonday(now), log=getLog();
     let checked=0, done=0, missed=0, streak=0;
     for(let d=0;d<7;d++){
-      const x=new Date(monday); x.setDate(x.getDate()+d);
+      const x=new Date(monday); x.setUTCDate(x.getUTCDate()+d);
       const key=localDateKey(x), entry=log[key];
       if(entry?.checkin) checked++;
       const blocks=Object.values(entry?.blocks||{}).filter(Boolean).length;
@@ -1381,14 +1394,14 @@
       if(entry?.checkin) missed+=Math.max(0,WEEKLY_SCHEDULE.length-blocks);
     }
     for(let d=6;d>=0;d--){
-      const x=new Date(now); x.setDate(x.getDate()-d);
+      const x=pakistanDateObject(now); x.setUTCDate(x.getUTCDate()-d);
       if(log[localDateKey(x)]?.checkin) streak++; else if(d!==0) break;
     }
     document.getElementById("daysTracked").textContent=checked+"/7";
     document.getElementById("blocksDone").textContent=done;
     document.getElementById("blocksMissed").textContent=missed;
     document.getElementById("streakCount").textContent=streak;
-    const weekEnd=new Date(monday); weekEnd.setDate(weekEnd.getDate()+6); weekEnd.setHours(23,59,59,999);
+    const weekEnd=new Date(monday); weekEnd.setUTCDate(weekEnd.getUTCDate()+6); weekEnd.setUTCHours(23,59,59,999);
     const finished=now>weekEnd;
     document.getElementById("reviewStatus").textContent=finished?"Review ready":"Tracking";
     document.getElementById("weeklyReviewNote").textContent =
@@ -1570,7 +1583,7 @@
         "Updated " +
         new Date(
           Number(task.date_updated)
-        ).toLocaleDateString();
+        ).toLocaleDateString("en-PK",{timeZone:PAKISTAN_TIMEZONE});
 
     }
 
@@ -2138,7 +2151,7 @@
         "Last synced " +
         new Date(
           data.updatedAt
-        ).toLocaleString() +
+        ).toLocaleString("en-PK",{timeZone:PAKISTAN_TIMEZONE}) +
         " • Read-only Command Center";
 
 
