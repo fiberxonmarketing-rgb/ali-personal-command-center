@@ -247,6 +247,21 @@
     }
 
 
+
+    /* WEEKLY COMMAND PLAN */
+    .weekly-plan-section { margin-bottom: 16px; }
+    .weekly-plan-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+    .weekly-plan-card { background:var(--panel-2); border:1px solid var(--border); border-radius:12px; padding:14px; }
+    .weekly-plan-card.growth { grid-column:span 2; }
+    .weekly-plan-title { font-size:13px; font-weight:700; }
+    .weekly-plan-sub { color:var(--muted); font-size:10px; margin-top:4px; }
+    .weekly-plan-list { display:grid; gap:7px; margin-top:12px; }
+    .weekly-plan-item { display:flex; gap:8px; align-items:flex-start; color:var(--muted); font-size:11px; line-height:1.45; }
+    .weekly-plan-item input { margin-top:2px; accent-color:var(--blue); }
+    .weekly-focus { margin-top:12px; padding:10px; border:1px solid var(--border); border-radius:9px; font-size:11px; line-height:1.5; }
+    @media (max-width:1000px) { .weekly-plan-grid { grid-template-columns:1fr 1fr; } .weekly-plan-card.growth { grid-column:span 2; } }
+    @media (max-width:600px) { .weekly-plan-grid { grid-template-columns:1fr; } .weekly-plan-card.growth { grid-column:span 1; } }
+
     /* MAIN */
 
     .main-grid {
@@ -502,6 +517,82 @@
     </div>
   </section>
 
+
+
+  <!-- WEEKLY COMMAND PLAN -->
+  <section class="section weekly-plan-section">
+    <div class="section-header">
+      <h2>THIS WEEK — 5–11 OCTOBER 2026</h2>
+      <span class="pill">Current operating plan</span>
+    </div>
+    <div class="section-body">
+      <div class="weekly-plan-grid">
+        <div class="weekly-plan-card">
+          <div class="weekly-plan-title">💰 Money / Income</div>
+          <div class="weekly-plan-sub">Protect cash flow and recover confirmed receivables.</div>
+          <div class="weekly-plan-list">
+            <label class="weekly-plan-item"><input type="checkbox" data-week-item="money-salman"> Follow up Salman — recover PKR 5,000</label>
+            <label class="weekly-plan-item"><input type="checkbox" data-week-item="money-frpmc"> Follow up FRPMC — PKR 5,000 overtime</label>
+            <label class="weekly-plan-item"><input type="checkbox" data-week-item="money-huvard"> Follow up Huvard/Hudvard — PKR 5,000</label>
+            <label class="weekly-plan-item"><input type="checkbox" data-week-item="money-protect"> Protect remaining cash; avoid unnecessary expenses</label>
+          </div>
+        </div>
+
+        <div class="weekly-plan-card">
+          <div class="weekly-plan-title">🎓 Scholarship</div>
+          <div class="weekly-plan-sub">One eligible scholarship/application target at a time.</div>
+          <div class="weekly-plan-list">
+            <label class="weekly-plan-item"><input type="checkbox" data-week-item="scholarship-nearest"> Work on the nearest eligible deadline first</label>
+            <label class="weekly-plan-item"><input type="checkbox" data-week-item="scholarship-submit"> Finish and submit the current application before moving on</label>
+            <label class="weekly-plan-item"><input type="checkbox" data-week-item="scholarship-clean"> Exclude expired/ineligible targets</label>
+          </div>
+        </div>
+
+        <div class="weekly-plan-card">
+          <div class="weekly-plan-title">📄 Career Documents</div>
+          <div class="weekly-plan-sub">Only documents that improve a real application.</div>
+          <div class="weekly-plan-list">
+            <label class="weekly-plan-item"><input type="checkbox" data-week-item="career-cv"> Professional CV ready</label>
+            <label class="weekly-plan-item"><input type="checkbox" data-week-item="career-letter"> Experience / overtime clearance documents</label>
+            <label class="weekly-plan-item"><input type="checkbox" data-week-item="career-profile"> LinkedIn/profile update only when needed</label>
+          </div>
+        </div>
+
+        <div class="weekly-plan-card growth">
+          <div class="weekly-plan-title">🚀 ACTIVE GROWTH — Personal Branding + Home Services</div>
+          <div class="weekly-plan-sub">The only active personal growth project this week. Old projects remain archived.</div>
+          <div class="weekly-plan-list">
+            <label class="weekly-plan-item"><input type="checkbox" data-week-item="growth-brand"> Define personal-brand positioning and professional message</label>
+            <label class="weekly-plan-item"><input type="checkbox" data-week-item="growth-portfolio"> Organize portfolio/work evidence from relevant experience</label>
+            <label class="weekly-plan-item"><input type="checkbox" data-week-item="growth-services"> Define Home Services offer and target customers</label>
+            <label class="weekly-plan-item"><input type="checkbox" data-week-item="growth-pricing"> Draft initial services, packages and pricing</label>
+            <label class="weekly-plan-item"><input type="checkbox" data-week-item="growth-test"> Build a simple test/marketing plan before spending money</label>
+          </div>
+          <div class="weekly-focus"><strong>Rule:</strong> Do not let this project displace salary, payment recovery, scholarship deadlines, family obligations or Quran/Islamic learning.</div>
+        </div>
+
+        <div class="weekly-plan-card">
+          <div class="weekly-plan-title">📖 Islamic / Quran</div>
+          <div class="weekly-plan-sub">Daily routine, not a new project.</div>
+          <div class="weekly-plan-list">
+            <label class="weekly-plan-item"><input type="checkbox" data-week-item="quran-daily"> One QA lesson each day</label>
+            <label class="weekly-plan-item"><input type="checkbox" data-week-item="quran-revise"> Briefly revise yesterday's lesson</label>
+            <label class="weekly-plan-item"><input type="checkbox" data-week-item="quran-stop"> No jumping ahead</label>
+          </div>
+        </div>
+
+        <div class="weekly-plan-card">
+          <div class="weekly-plan-title">👨‍👩‍👧 Family / Responsibilities</div>
+          <div class="weekly-plan-sub">Keep essential obligations protected.</div>
+          <div class="weekly-plan-list">
+            <label class="weekly-plan-item"><input type="checkbox" data-week-item="family-marriage"> Sister's marriage preparation</label>
+            <label class="weekly-plan-item"><input type="checkbox" data-week-item="family-cash"> Protect incoming money for essentials/family</label>
+            <label class="weekly-plan-item"><input type="checkbox" data-week-item="family-job"> Keep current job stable</label>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
 
   <!-- KPI -->
 
@@ -1102,6 +1193,25 @@
   document.getElementById("qaCompleteButton").addEventListener("click", completeQAToday);
   renderDailyRoutines();
 
+
+
+
+  /* -----------------------------
+     WEEKLY COMMAND PLAN
+  ----------------------------- */
+  const WEEK_PLAN_STORAGE = "ali_command_center_week_plan_2026_10_05";
+  function renderWeeklyPlan() {
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem(WEEK_PLAN_STORAGE) || "{}"); } catch {}
+    document.querySelectorAll("[data-week-item]").forEach(input => {
+      input.checked = saved[input.dataset.weekItem] === true;
+      input.addEventListener("change", () => {
+        saved[input.dataset.weekItem] = input.checked;
+        localStorage.setItem(WEEK_PLAN_STORAGE, JSON.stringify(saved));
+      });
+    });
+  }
+  renderWeeklyPlan();
 
   /* -----------------------------
      HELPERS
