@@ -1,7 +1,32 @@
+const rateBuckets = new Map();
+const RATE_LIMIT = 18;
+const RATE_WINDOW_MS = 60_000;
+function allowRequest(key) {
+  const now = Date.now();
+  const bucket = rateBuckets.get(key);
+  if (!bucket || now - bucket.startedAt >= RATE_WINDOW_MS) {
+    rateBuckets.set(key, { startedAt: now, count: 1 });
+    if (rateBuckets.size > 1000) {
+      for (const [k, v] of rateBuckets) if (now - v.startedAt >= RATE_WINDOW_MS) rateBuckets.delete(k);
+    }
+    return true;
+  }
+  if (bucket.count >= RATE_LIMIT) return false;
+  bucket.count += 1;
+  return true;
+}
+function safeProfile(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const fields = ["currentStudy", "semester", "location", "education", "experience", "skills", "preferredRoles"];
+  return Object.fromEntries(fields.map(key => [key, typeof value[key] === "string" ? value[key].slice(0, 700) : ""]));
+}
 export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
   if (!process.env.GEMINI_API_KEY) return res.status(503).json({ error: "The AI service key is not configured. Contact the app administrator." });
-  const { type, text, profile = {} } = req.body || {};
+  const clientKey = String(req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "unknown").split(",")[0].trim().slice(0, 100);
+  if (!allowRequest(clientKey)) return res.status(429).json({ error: "Too many AI requests from this connection. Please wait a minute and retry." });
+  const { type, text, profile: rawProfile = {} } = req.body || {};
+  const profile = safeProfile(rawProfile);
   if (!["job", "scholarship", "mixed", "search_jobs"].includes(type) || typeof text !== "string" || !text.trim()) return res.status(400).json({ error: "Provide an opportunity type and source text." });
   if (text.length > 30000) return res.status(413).json({ error: "Limit pasted text to 30,000 characters." });
 
