@@ -10,7 +10,12 @@ function sign(value){
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 
 export default async function handler(req,res){
-  if(req.method!=="GET"){res.status(405).send("GET only");return;}
+  res.setHeader("Cache-Control","no-store, no-cache, must-revalidate, private");
+  res.setHeader("Pragma","no-cache");
+  res.setHeader("Referrer-Policy","no-referrer");
+  res.setHeader("X-Content-Type-Options","nosniff");
+  res.setHeader("Content-Security-Policy","default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'");
+  if(req.method!=="GET"){res.setHeader("Allow","GET");res.status(405).send("GET only");return;}
   try{
     const {code,state,error}=req.query||{};
     if(error) throw new Error("Google authorization was denied: "+error);
