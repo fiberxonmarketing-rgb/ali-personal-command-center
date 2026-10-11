@@ -1,5 +1,6 @@
 const LISTS={today:"1100370000105520",week:"1100370000105524",waiting:"1100370000105526",completed:"1100370000105521",later:"1100370000105536",money:"1100370000105525",career:"1100370000105527"};
-const names={today:"01 — TODAY",week:"02 — THIS WEEK",waiting:"03 — WAITING FOR SOMEONE",completed:"04 — COMPLETED",later:"05 — LATER",money:"06 — MONEY CONTROL",career:"07 — CAREER COMMAND CENTER"};\nconst defaultStatus={today:"to do",week:"to do",waiting:"waiting",completed:"completed",later:"exploring",money:"pending",career:"researching"};
+const names={today:"01 — TODAY",week:"02 — THIS WEEK",waiting:"03 — WAITING FOR SOMEONE",completed:"04 — COMPLETED",later:"05 — LATER",money:"06 — MONEY CONTROL",career:"07 — CAREER COMMAND CENTER"};
+const defaultStatus={today:"to do",week:"to do",waiting:"waiting",completed:"completed",later:"exploring",money:"pending",career:"researching"};
 const auth=()=>({Authorization:process.env.CLICKUP_API_TOKEN,"Content-Type":"application/json"});
 async function api(path,opt={}){const r=await fetch("https://api.clickup.com/api/v2"+path,{...opt,headers:{...auth(),...(opt.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error("ClickUp "+r.status);return d;}
 async function tasks(list){const out=[];for(let p=0;p<5;p++){const d=await api("/list/"+list+"/task?include_closed=true&subtasks=true&page="+p);out.push(...(d.tasks||[]));if((d.tasks||[]).length<100)break;}return out;}
