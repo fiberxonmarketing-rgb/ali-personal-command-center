@@ -110,7 +110,7 @@ main{max-width:1500px;width:100%;margin:auto;padding:22px 28px 40px}.top{display
 <div class="view" id="view-review"><section class="card"><div class="section-title">WEEKLY REVIEW</div><div id="reviewFull" class="queue section"></div></section></div>
 <div class="view" id="view-timetable"><section class="card"><div id="timetableFull"></div></section></div>
 <div class="view" id="view-archive"><section class="card"><div id="archiveFull"></div></section></div>
-<div class="view" id="view-tracker"><section class="card"><div class="section-head"><div><div class="section-title">GOOGLE SHEETS TRACKER</div><div class="sub" style="margin-top:5px">Live planning data from your published tracker · ClickUp remains execution/history.</div></div><button class="btn" id="trackerRefresh">↻ Refresh</button></div><div id="trackerFull" class="queue section"></div></section></div>
+<div class="view" id="view-tracker"><section class="card"><div class="section-head"><div><div class="section-title">GOOGLE SHEETS TRACKER</div><div class="sub" style="margin-top:5px">Private Google Sheets tracker · OAuth setup is paused; live sync is unavailable until credentials are configured.</div></div><button class="btn" id="trackerRefresh">↻ Refresh</button></div><div id="trackerFull" class="queue section"></div></section></div>
 </main>
 </div>
 
@@ -181,13 +181,13 @@ const escStatus=x=>String(x||"").toLowerCase();
 function renderTrackerSnapshot(){
  let el=document.getElementById("trackerSnapshot"),st=document.getElementById("trackerStatus");
  if(!el)return;
- if(!TRACKER.ok){el.innerHTML='<div class="empty">Tracker not connected yet.</div>';if(st)st.textContent="offline";return}
+ if(!TRACKER.ok){el.innerHTML='<div class="empty">Google Sheets sync is paused until private OAuth is configured. Your local 7-Day Plan and ClickUp features can still be used.</div>';if(st)st.textContent="OAuth paused";return}
  if(st)st.textContent=TRACKER.sheetCount+" sheets · "+new Date(TRACKER.updatedAt).toLocaleTimeString();
  el.innerHTML=TRACKER.priorities.slice(0,4).map((p,i)=>'<div class="row"><div><div class="name">'+(i===0?"🔴 ":"")+esc(p.title)+'</div><div class="meta">'+esc(p.category)+" · "+esc(p.detail)+'</div></div><span class="pill '+(i===0?"red":p.category==="SCHOLARSHIP"?"purple":"blue")+'">'+(i===0?"FIRST":"NEXT")+'</span></div>').join("")||'<div class="empty">No actionable tracker items found.</div>';
 }
 function renderTracker(){
  let el=document.getElementById("trackerFull");if(!el)return;
- if(!TRACKER.ok){el.innerHTML='<div class="empty">Google Sheets tracker could not be read.'+(TRACKER.error?" "+esc(TRACKER.error):"")+'</div>';return}
+ if(!TRACKER.ok){el.innerHTML='<div class="warn">Google Sheets sync is intentionally paused. Configure private OAuth credentials when ready; no published-sheet fallback is used.</div>'+(TRACKER.error?'<div class="meta" style="margin-top:8px">Diagnostic: '+esc(TRACKER.error)+'</div>':"");return}
  el.innerHTML='<div class="grid g4"><div class="kpi"><div class="kpi-label">SOURCE</div><div class="kpi-value" style="font-size:15px">'+esc(TRACKER.source||"Google Sheets")+'</div><div class="kpi-note">'+(TRACKER.private?"Private OAuth":"Published sheet — check privacy")+'</div></div><div class="kpi"><div class="kpi-label">SHEETS FOUND</div><div class="kpi-value">'+TRACKER.sheetCount+'</div></div><div class="kpi"><div class="kpi-label">ACTIONABLE</div><div class="kpi-value">'+TRACKER.priorities.length+'</div></div><div class="kpi"><div class="kpi-label">LAST SYNC</div><div class="kpi-value" style="font-size:15px">'+new Date(TRACKER.updatedAt).toLocaleTimeString()+'</div></div></div><div class="priority" style="margin-top:12px"><div class="eyebrow">WHAT SHOULD ALI WORK ON FIRST?</div><h3>Priority is calculated from deadlines, urgency, status, and importance.</h3></div>'+TRACKER.priorities.map((p,i)=>'<div class="priority '+(i?"o":"")+'"><div><span class="pill '+(i?"blue":"red")+'">'+(i===0?"DO FIRST":"NEXT")+'</span> <span class="pill purple">'+esc(p.category)+'</span></div><h3>'+esc(p.title)+'</h3><div class="meta">'+esc(p.detail)+(p.date?" · "+esc(p.date):"")+'</div></div>').join("");
 }
 async function refreshTracker(){
