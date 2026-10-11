@@ -3,30 +3,11 @@ export const config = { runtime: "nodejs" };
 const SPREADSHEET_ID =
   process.env.GOOGLE_SPREADSHEET_ID || "1QRLTfM2H15DcgyZzwABWqymEf9VdIoemvkh3yKdBrqU";
 
-const PUBLISHED =
-  "https://docs.google.com/spreadsheets/d/e/2PACX-1vT0jL-PPwWqINqBHS-c8WkoduCGlgv7DlCOuDRs0ItrIQFZ1dSWV4vDoNcavqVJI8g67VDc4yinAWVF/pubhtml";
-
 const wanted = [
   "Daily Learning Checklist","DAILY CHECKIN","scholarships","Jobs","Sheet12",
   "New Learning Roadmapimp mails","Realstate","Projects","Courses","raw data"
 ];
 
-function csv(text) {
-  const rows=[]; let row=[], cell="", q=false;
-  for(let i=0;i<text.length;i++){
-    const c=text[i], n=text[i+1];
-    if(c==='"'){ if(q && n==='"'){cell+='"';i++;} else q=!q; }
-    else if(c==="," && !q){row.push(cell);cell="";}
-    else if((c==="\n"||c==="\r") && !q){
-      if(c==="\r" && n==="\n") i++;
-      row.push(cell);cell="";
-      if(row.some(v=>String(v).trim()!=="")) rows.push(row);
-      row=[];
-    } else cell+=c;
-  }
-  if(cell!==""||row.length){row.push(cell);if(row.some(v=>String(v).trim()!==""))rows.push(row);}
-  return rows;
-}
 function clean(v){ return String(v ?? "").trim(); }
 function header(row){ return row.map(clean); }
 function classify(rows){
@@ -124,34 +105,28 @@ async function privateSheets(){
   return sheets;
 }
 
-async function publishedSheets(){
-  const page=await fetch(PUBLISHED,{headers:{"user-agent":"ALI-Command-Center/1.0"},cache:"no-store"});
-  if(!page.ok) throw new Error("Google published tracker returned HTTP "+page.status);
-  const html=await page.text();
-  const gids=[...new Set(["0",...(html.match(/gid=\d+/g)||[]).map(x=>x.slice(4))])];
-  const results=await Promise.all(gids.slice(0,30).map(async gid=>{
-    const u=PUBLISHED.replace("/pubhtml","/pub")+"?gid="+encodeURIComponent(gid)+"&single=true&output=csv";
-    const r=await fetch(u,{headers:{"user-agent":"ALI-Command-Center/1.0"},cache:"no-store"});
-    if(!r.ok) return null;
-    const rows=csv(await r.text()), name=classify(rows);
-    return name?{name,gid,rows}:null;
-  }));
-  const sheets={};
-  for(const x of results.filter(Boolean)){ if(!sheets[x.name]) sheets[x.name]={gid:x.gid,headers:x.rows[0]||[],rows:x.rows}; }
-  return sheets;
-}
-
 export default async function handler(req,res){
-  if(req.method!=="GET"){res.status(405).json({ok:false,error:"GET only"});return;}
+  if(req.method!=="GET"){
+    res.setHeader("Allow","GET");
+    return res.status(405).json({ok:false,error:"GET only"});
+  }
+  res.setHeader("Cache-Control","private, no-store, max-age=0");
+  const configured=Boolean(process.env.GOOGLE_REFRESH_TOKEN && process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+  if(!configured){
+    return res.status(503).json({
+      ok:false,
+      source:"Google Sheets API · private OAuth",
+      error:"Private Google Sheets OAuth is not configured. Add GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and GOOGLE_REFRESH_TOKEN in Vercel."
+    });
+  }
   try{
-    const sheets=(await privateSheets()) || await publishedSheets();
-    const privateMode=Boolean(process.env.GOOGLE_REFRESH_TOKEN && process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+    const sheets=await privateSheets();
+    if(!sheets) throw new Error("Private Google Sheets authentication is unavailable");
     const priorities=priorityItems(sheets);
-    res.setHeader("Cache-Control","s-maxage=60, stale-while-revalidate=300");
-    res.status(200).json({
+    return res.status(200).json({
       ok:true,
-      source:privateMode?"Google Sheets API · private OAuth":"Google Sheets published tracker",
-      private:privateMode,
+      source:"Google Sheets API · private OAuth",
+      private:true,
       spreadsheetId:SPREADSHEET_ID,
       updatedAt:new Date().toISOString(),
       sheetCount:Object.keys(sheets).length,
@@ -159,6 +134,10 @@ export default async function handler(req,res){
       priorities
     });
   }catch(e){
-    res.status(502).json({ok:false,error:e.message,source:"Google Sheets"});
+    return res.status(502).json({
+      ok:false,
+      source:"Google Sheets API · private OAuth",
+      error:e.message==="Google OAuth token refresh failed" ? e.message : "Private Google Sheets request failed. Check OAuth permissions and spreadsheet access."
+    });
   }
 }
