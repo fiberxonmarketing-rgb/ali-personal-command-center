@@ -42,7 +42,8 @@ export default async function handler(req, res) {
     const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent", {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY },
-      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], ...(type === "search_jobs" ? { tools: [{ google_search: {} }] } : {}), generationConfig: { temperature: 0.1, responseMimeType: "application/json" } })
+      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], ...(type === "search_jobs" ? { tools: [{ google_search: {} }] } : {}), generationConfig: { temperature: 0.1, responseMimeType: "application/json" } }),
+      signal: AbortSignal.timeout(45_000)
     });
     const data = await response.json();
     if (!response.ok) {
@@ -62,7 +63,10 @@ export default async function handler(req, res) {
     } catch {
       return res.status(502).json({ error: "Gemini response was not valid JSON. Please retry; no records were saved." });
     }
-  } catch {
+  } catch (error) {
+    if (error?.name === "TimeoutError" || error?.name === "AbortError") {
+      return res.status(504).json({ error: "Gemini took too long to respond. Try again; no records were saved." });
+    }
     return res.status(502).json({ error: "Could not reach Gemini. Check your connection and try again. No records were saved." });
   }
 }
