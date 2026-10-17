@@ -1,3 +1,5 @@
+import { timingSafeEqual } from "node:crypto";
+
 export const config = { runtime: "nodejs" };
 
 const SPREADSHEET_ID =
@@ -111,6 +113,23 @@ export default async function handler(req,res){
     return res.status(405).json({ok:false,error:"GET only"});
   }
   res.setHeader("Cache-Control","private, no-store, max-age=0");
+
+  // Fail closed unless a server-side caller token is explicitly configured.
+  // The token must be supplied by a trusted server-side caller, never browser code.
+  const expectedToken=process.env.TRACKER_API_TOKEN;
+  if(!expectedToken){
+    return res.status(503).json({ok:false,error:"Tracker access is not configured."});
+  }
+  const authHeader=req.headers?.authorization || req.headers?.Authorization || "";
+  const match=typeof authHeader==="string" ? authHeader.match(/^Bearer\s+(.+)$/i) : null;
+  const suppliedToken=match?.[1] || "";
+  const expectedBytes=Buffer.from(expectedToken);
+  const suppliedBytes=Buffer.from(suppliedToken);
+  const tokenMatches=suppliedBytes.length===expectedBytes.length && timingSafeEqual(suppliedBytes,expectedBytes);
+  if(!tokenMatches){
+    return res.status(401).json({ok:false,error:"Unauthorized."});
+  }
+
   const configured=Boolean(process.env.GOOGLE_REFRESH_TOKEN && process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
   if(!configured){
     return res.status(503).json({
