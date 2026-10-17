@@ -13,6 +13,26 @@ assert.ok(scriptStart >= 0 && scriptEnd > scriptStart, "main inline script exist
 const clientScript = html.slice(scriptStart + "<script>".length, scriptEnd);
 new Function(clientScript);
 
+const defaultsMatch = html.match(/const defaults=(\\{[\\s\\S]*?\\});\\nlet storageLoadError/);
+assert.ok(defaultsMatch, "workspace defaults can be isolated for regression tests");
+const workspaceDefaults = new Function("return (" + defaultsMatch[1] + ")")();
+const hasDataMatch = clientScript.match(/function workspaceHasData\\(w\\)\\{([\\s\\S]*?)\\}\\nfunction localWorkspaceHasData/);
+assert.ok(hasDataMatch, "workspaceHasData function exists");
+const workspaceHasData = new Function("defaults", "return function workspaceHasData(w){" + hasDataMatch[1] + "}") (workspaceDefaults);
+const emptyCollections = { tasks: [], transactions: [], jobs: [], scholarships: [], courses: [], projects: [], documents: [], reviews: {} };
+const localProfileOnly = { ...structuredClone(workspaceDefaults), ...emptyCollections, profile: { ...workspaceDefaults.profile, location: "Test-only changed local profile" } };
+const cloudWorkspaceWithTask = { ...structuredClone(workspaceDefaults), tasks: [{ id: "cloud-task", title: "Cloud-only test task" }] };
+const cloudProfileOnly = { ...structuredClone(workspaceDefaults), ...emptyCollections, profile: { ...workspaceDefaults.profile, skills: "Test-only changed cloud profile" } };
+const localWorkspaceWithTask = { ...structuredClone(workspaceDefaults), tasks: [{ id: "local-task", title: "Local-only test task" }] };
+assert.equal(workspaceHasData(localProfileOnly), true, "local profile-only changes count as workspace data");
+assert.equal(workspaceHasData(cloudWorkspaceWithTask), true, "cloud task data counts as workspace data");
+assert.equal(workspaceHasData(cloudProfileOnly), true, "cloud profile-only changes count as workspace data");
+assert.equal(workspaceHasData(localWorkspaceWithTask), true, "local task data counts as workspace data");
+assert.equal(workspaceHasData({ ...structuredClone(workspaceDefaults), ...emptyCollections }), false, "default profile plus empty collections is not mistaken for user data");
+console.log("PASS local profile-only vs cloud data is detected as a conflict");
+console.log("PASS cloud profile-only vs local data is detected as a conflict");
+console.log("PASS unchanged default profile with empty collections is not treated as data");
+
 const checks = [
   ["uses the dedicated Northstar Supabase project", html.includes("https://vzjwhjdjglbariymurjp.supabase.co")],
   ["client configuration contains a publishable key, not a privileged key", /NORTHSTAR_SUPABASE_PUBLISHABLE_KEY='sb_publishable_/.test(html) && !/service_role|sb_secret_|SUPABASE_SERVICE_ROLE_KEY/i.test(html)],
