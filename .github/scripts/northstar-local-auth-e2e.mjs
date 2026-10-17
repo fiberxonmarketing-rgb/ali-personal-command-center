@@ -41,7 +41,16 @@ function command(name, args, cwd, timeout = 15 * 60 * 1000) {
     });
   } catch (error) {
     const code = error && Number.isInteger(error.status) ? error.status : "unknown";
-    throw new Error(name + " " + args[0] + " failed (exit " + code + "). Raw command output was intentionally suppressed to keep local keys out of CI logs.");
+    const rawOutput = [error && error.stdout, error && error.stderr]
+      .map(value => value == null ? "" : Buffer.isBuffer(value) ? value.toString("utf8") : String(value))
+      .filter(Boolean)
+      .join("\n")
+      .replace(/\u001b\[[0-9;]*m/g, "")
+      .replace(/\beyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]+\b/g, "<redacted-jwt>")
+      .replace(/\bsb_(?:publishable|secret)_[A-Za-z0-9_-]{10,}\b/g, "<redacted-supabase-key>")
+      .replace(/((?:service[_ -]?role[_ -]?key|secret[_ -]?key|jwt[_ -]?secret|anon[_ -]?key|publishable[_ -]?key|password|token)\s*["']?\s*[:=]\s*["']?)[^\s"',}]+/gi, "$1<redacted>");
+    const tail = rawOutput.split(/\r?\n/).map(line => line.trim()).filter(Boolean).slice(-18).join("\n");
+    throw new Error(name + " " + args[0] + " failed (exit " + code + "). Sanitized diagnostics:\n" + (tail || "No diagnostic output was available."));
   }
 }
 
