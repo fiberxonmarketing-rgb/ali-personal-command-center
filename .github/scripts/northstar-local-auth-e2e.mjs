@@ -391,18 +391,15 @@ async function run() {
   writeFileSync(path.join(localSupabaseDir, "config.toml"), config);
   cpSync(MIGRATIONS, localMigrations, { recursive: true });
 
-  // Supabase CLI's local migration parser currently fails on this trigger
-  // function's empty-dollar-quoted body, although PostgreSQL accepts it and
-  // the already-applied hosted function was verified read-only. Adapt only
-  // the disposable local test copy to standard single-quoted PL/pgSQL body
-  // syntax; never rewrite the repository migration or hosted database.
+  // The trigger body is adapted only in the disposable local migration copy.
+  // Match valid double-dollar quoting and older single-dollar content, while
+  // tolerating line-wrap/whitespace differences from checkout normalization.
   const localBaseline = path.join(localMigrations, "20261017142918_northstar_workspaces_baseline_20261017.sql");
   const localBaselineSql = readFileSync(localBaseline, "utf8");
-  const dollarQuote = String.fromCharCode(36, 36);
-  const dollarQuotedTrigger = "as " + dollarQuote + " begin new.updated_at := now(); return new; end; " + dollarQuote + ";";
-  assert.ok(localBaselineSql.includes(dollarQuotedTrigger), "Expected canonical baseline trigger body in local migration copy");
+  const triggerBody = /as\s+(\${1,2})\s*begin\s+new\.updated_at\s*:=\s*now\(\);\s*return\s+new;\s*end;\s*(\${1,2})\s*;/i;
+  assert.match(localBaselineSql, triggerBody, "Expected timestamp trigger function in local migration copy");
   writeFileSync(localBaseline, localBaselineSql.replace(
-    dollarQuotedTrigger,
+    triggerBody,
     "as 'begin new.updated_at := now(); return new; end;';"
   ));
 
