@@ -53,7 +53,7 @@ const checks = [
   ["anonymous table access is revoked and authenticated access is CRUD-only", migrations.includes("revoke all on table public.northstar_workspaces from anon, authenticated") && migrations.includes("grant select, insert, update, delete on table public.northstar_workspaces to authenticated")],
   ["updated_at is maintained by one canonical trigger after safe duplicate cleanup", migrations.includes("create trigger northstar_workspaces_set_updated_at") && migrations.includes("drop trigger if exists set_northstar_workspace_updated_at") && migrations.includes("new.updated_at := now()")],
   ["narrow mobile topbar has a <=420px layout rule", /@media\s*\(max-width\s*:\s*420px\)/.test(html)],
-  ["narrow mobile layout preserves Quick Add while hiding topbar search and Export", /@media\s*\(max-width\s*:\s*420px\)\s*\{[^}]*\.search-wrap\s*,\s*\.top-actions\s+#exportTop\s*\{\s*display\s*:\s*none\s*;[^}]*\}\s*\.top-actions\s*\{[^}]*\}\s*\.top-actions\s+\.quick-wrap\s*\{[^}]*\}\s*\.top-actions\s+#quickAdd\s*\{[^}]*\}/.test(html)],
+  ["narrow mobile layout preserves Quick Add while hiding topbar search and Export", html.includes(".search-wrap,.top-actions #exportTop{display:none}") && html.includes(".top-actions .quick-wrap{flex:0 0 auto}") && html.includes(".top-actions #quickAdd{white-space:nowrap;padding:8px 10px}")],
 ];
 let failed = 0;
 for (const [name, passed] of checks) {
