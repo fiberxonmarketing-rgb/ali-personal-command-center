@@ -18,14 +18,16 @@
 - Email helper prepares separate per-job mailto drafts rather than exposing multiple employers in a BCC group draft.
 - AI endpoint sets no-store and nosniff response headers, prefers the platform-provided real-IP header, and validates result shape.
 - Fenced JSON response parsing uses a whitespace-aware parser.
-- A dependency-free Node smoke test is available at `next-gen-command-center/scripts/smoke-test.mjs`.
+- Scholarship records now support application/submission date, follow-up date, confirmation/application ID, a user-defined required-document checklist, attached-document matching, and filters for applied/waiting and follow-ups due.
+- The legacy Google OAuth entrypoint and callback are disabled with HTTP 410 until a secure server-side token store and one-time state validation exist. The former callback rendered a refresh token into the browser; do not re-enable it as-is.
+- A dependency-free Node smoke test is available at `next-gen-command-center/scripts/smoke-test.mjs`, and GitHub Actions runs it on relevant changes.
 
 ## Known limitations / follow-up
 
 1. Browser-local data can be lost if browser site data is cleared, storage is corrupted, or the user changes browser/device. Keep a tested ZIP backup outside the browser.
 2. In-memory AI rate limiting is not durable/distributed. Add persistent/platform-level rate limiting and provider spend limits before public sharing.
 3. No live end-to-end browser test has been run as part of this audit. Smoke checks validate syntax and key source invariants, not every user interaction.
-4. Verify the Vercel project's configured root directory and deployment inclusion for legacy routes before reusing any older OAuth code. Never render OAuth refresh/access tokens into a browser response.
+4. The legacy Google OAuth routes are currently disabled. Do not re-enable them until OAuth state is one-time validated and tokens are stored server-side without displaying them to the browser.
 5. The email assistant cannot detect sent messages. It must never imply that a draft was sent or automatically delete records without explicit confirmation.
 6. AI job-search results may be stale or inaccurate. Verify every listing, eligibility condition, contact and deadline at the original source.
 7. No authentication or per-user authorization exists. Do not treat the current app as a shared multi-user workspace or store sensitive identity documents without a secure access model.
