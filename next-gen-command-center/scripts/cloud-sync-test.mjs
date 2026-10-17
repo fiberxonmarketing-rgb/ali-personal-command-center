@@ -5,6 +5,7 @@ const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const migrations = [
   readFileSync(new URL("../../supabase/migrations/20261017142918_northstar_workspaces_baseline_20261017.sql", import.meta.url), "utf8"),
   readFileSync(new URL("../../supabase/migrations/20261017143005_northstar_workspace_cloud_sync.sql", import.meta.url), "utf8"),
+  readFileSync(new URL("../../supabase/migrations/20261017144124_northstar_deduplicate_workspace_updated_at_trigger.sql", import.meta.url), "utf8"),
 ].join("\n");
 const scriptStart = html.lastIndexOf("<script>");
 const scriptEnd = html.lastIndexOf("</script>");
@@ -30,7 +31,7 @@ const checks = [
   ["workspace RLS restricts all four operations to auth.uid()", migrations.includes("for select to authenticated using ((select auth.uid()) = user_id)") && migrations.includes("for insert to authenticated with check ((select auth.uid()) = user_id)") && migrations.includes("for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id)") && migrations.includes("for delete to authenticated using ((select auth.uid()) = user_id)")],
   ["Storage bucket is private and all operations are owner-scoped", migrations.includes("'northstar-documents', 'northstar-documents', false") && (migrations.match(/storage\.foldername\(name\)\)\[1\] = \(select auth\.uid\(\)\)::text/g)||[]).length >= 5],
   ["anonymous table access is revoked and authenticated access is CRUD-only", migrations.includes("revoke all on table public.northstar_workspaces from anon, authenticated") && migrations.includes("grant select, insert, update, delete on table public.northstar_workspaces to authenticated")],
-  ["updated_at is maintained by a database trigger", migrations.includes("create trigger set_northstar_workspace_updated_at") && migrations.includes("new.updated_at := now()")],
+  ["updated_at is maintained by one canonical trigger after safe duplicate cleanup", migrations.includes("create trigger northstar_workspaces_set_updated_at") && migrations.includes("drop trigger if exists set_northstar_workspace_updated_at") && migrations.includes("new.updated_at := now()")],
 ];
 let failed = 0;
 for (const [name, passed] of checks) {
