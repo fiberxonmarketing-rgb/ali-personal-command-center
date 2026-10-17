@@ -116,13 +116,12 @@ export default async function handler(req,res){
 
   // Fail closed unless a server-side caller token is explicitly configured.
   // The token must be supplied by a trusted server-side caller, never browser code.
-  const expectedToken=process.env.TRACKER_API_TOKEN;
+  const expectedToken=process.env.COMMAND_CENTER_ACCESS_KEY;
   if(!expectedToken){
     return res.status(503).json({ok:false,error:"Tracker access is not configured."});
   }
-  const authHeader=req.headers?.authorization || req.headers?.Authorization || "";
-  const match=typeof authHeader==="string" ? authHeader.match(/^Bearer\s+(.+)$/i) : null;
-  const suppliedToken=match?.[1] || "";
+  const authHeader=req.headers?.["x-command-center-key"] || req.headers?.["X-Command-Center-Key"] || "";
+  const suppliedToken=typeof authHeader==="string" ? authHeader : "";
   const expectedBytes=Buffer.from(expectedToken);
   const suppliedBytes=Buffer.from(suppliedToken);
   const tokenMatches=suppliedBytes.length===expectedBytes.length && timingSafeEqual(suppliedBytes,expectedBytes);
