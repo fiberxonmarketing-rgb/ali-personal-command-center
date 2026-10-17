@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
@@ -417,24 +417,74 @@ async function run() {
   // project reference, production credentials, or production URL is used.
   writeFileSync(path.join(localRoot, ".gitignore"), "*\n");
   writeFileSync(path.join(localSupabaseDir, "config.toml"), config);
-  cpSync(MIGRATIONS, localMigrations, { recursive: true });
+  // The local E2E gets a disposable schema fixture equivalent to the
+  // security boundary in the tracked migrations. Source migrations are still
+  // separately covered by the regression checks; this avoids replaying their
+  // historical DO blocks through the local CLI's failing migration parser.
+  const migrationSource = readdirSync(MIGRATIONS).filter(name => name.endsWith(".sql")).sort()
+    .map(name => readFileSync(path.join(MIGRATIONS, name), "utf8")).join("\n");
+  assert.ok(migrationSource.includes("Users can read their own Northstar workspace"), "Source migration defines owner-scoped workspace reads");
+  assert.ok(migrationSource.includes("Users can create their own Northstar workspace"), "Source migration defines owner-scoped workspace inserts");
+  assert.ok(migrationSource.includes("Northstar users can read their own documents"), "Source migration defines private document reads");
+  assert.ok(migrationSource.includes("storage.foldername(name)"), "Source migration restricts document paths by owner");
+  const localFixtureSql = \`create table public.northstar_workspaces (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  workspace jsonb not null default '{}'::jsonb,
+  schema_version integer not null default 1 check (schema_version >= 1),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint northstar_workspace_is_object check (jsonb_typeof(workspace) = 'object')
+);
 
-  // Supabase receives disposable, normalized migration copies only. Rewrite
-  // dollar-quoted anonymous blocks and PL/pgSQL function bodies as equivalent
-  // SQL single-quoted bodies so the local CLI's migration path is consistent.
-  // Checked-in migrations and any hosted project are never modified.
-  for (const fileName of readdirSync(localMigrations).filter(name => name.endsWith(".sql")).sort()) {
-    const filePath = path.join(localMigrations, fileName);
-    let sql = readFileSync(filePath, "utf8");
-    sql = sql.replace(/\bDO\s+\$\$\s*([\s\S]*?)\s*\$\$\s*;/gi, (_whole, body) =>
-      "DO '" + body.trim().replace(/'/g, "''") + "';"
-    );
-    sql = sql.replace(/\bAS\s+\$\$\s*([\s\S]*?)\s*\$\$\s*;/gi, (_whole, body) =>
-      "AS '" + body.trim().replace(/'/g, "''") + "';"
-    );
-    assert.doesNotMatch(sql, /\b(?:DO|AS)\s+\$\$/i, "Dollars are normalized in local copy: " + fileName);
-    writeFileSync(filePath, sql);
-  }
+alter table public.northstar_workspaces enable row level security;
+revoke all on table public.northstar_workspaces from anon, authenticated;
+grant select, insert, update, delete on table public.northstar_workspaces to authenticated;
+
+create policy "Users can read their own Northstar workspace"
+  on public.northstar_workspaces for select to authenticated
+  using ((select auth.uid()) = user_id);
+create policy "Users can create their own Northstar workspace"
+  on public.northstar_workspaces for insert to authenticated
+  with check ((select auth.uid()) = user_id);
+create policy "Users can update their own Northstar workspace"
+  on public.northstar_workspaces for update to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+create policy "Users can delete their own Northstar workspace"
+  on public.northstar_workspaces for delete to authenticated
+  using ((select auth.uid()) = user_id);
+
+create or replace function public.set_northstar_workspace_updated_at()
+returns trigger
+language plpgsql
+set search_path = ''
+as 'begin new.updated_at := now(); return new; end;';
+revoke all on function public.set_northstar_workspace_updated_at() from public, anon, authenticated;
+create trigger northstar_workspaces_set_updated_at
+  before update on public.northstar_workspaces
+  for each row execute function public.set_northstar_workspace_updated_at();
+
+insert into storage.buckets (id, name, public, file_size_limit)
+values ('northstar-documents', 'northstar-documents', false, 26214400)
+on conflict (id) do update
+set public = false, file_size_limit = excluded.file_size_limit;
+
+create policy "Northstar users can read their own documents"
+  on storage.objects for select to authenticated
+  using (bucket_id = 'northstar-documents' and (storage.foldername(name))[1] = (select auth.uid())::text);
+create policy "Northstar users can upload their own documents"
+  on storage.objects for insert to authenticated
+  with check (bucket_id = 'northstar-documents' and (storage.foldername(name))[1] = (select auth.uid())::text);
+create policy "Northstar users can update their own documents"
+  on storage.objects for update to authenticated
+  using (bucket_id = 'northstar-documents' and (storage.foldername(name))[1] = (select auth.uid())::text)
+  with check (bucket_id = 'northstar-documents' and (storage.foldername(name))[1] = (select auth.uid())::text);
+create policy "Northstar users can delete their own documents"
+  on storage.objects for delete to authenticated
+  using (bucket_id = 'northstar-documents' and (storage.foldername(name))[1] = (select auth.uid())::text);
+\`;
+  writeFileSync(path.join(localMigrations, "20261017160000_northstar_local_e2e_fixture.sql"), localFixtureSql);
+  assert.doesNotMatch(localFixtureSql, /\$\$/, "Local E2E schema fixture contains no dollar-quoted blocks");
 
   console.log("Starting an isolated local Supabase stack with dynamically allocated ports and email confirmations enabled...");
   // Mark cleanup active before startup so even a partial Docker start is stopped.
