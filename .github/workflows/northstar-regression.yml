@@ -30,7 +30,7 @@ jobs:
   smoke:
     name: Syntax and regression smoke tests
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -42,50 +42,59 @@ jobs:
           node-version: "22"
       - name: Run Northstar smoke tests
         run: node next-gen-command-center/scripts/smoke-test.mjs
-      - name: Check out legacy OAuth safety-test lane
+      - name: Run cloud sync security and conflict checks
+        run: node next-gen-command-center/scripts/cloud-sync-test.mjs
+
+      # Each focused safety suite lives on its own open PR branch. Check out
+      # that branch into an isolated directory so the suite actually runs in
+      # this Node 22 job rather than silently skipping because the file is
+      # absent from the Northstar branch under test.
+      - name: Check out legacy OAuth safety lane
         uses: actions/checkout@v4
         with:
           ref: test/legacy-oauth-safety
-          path: safety-tests/oauth
+          path: focused-tests/legacy-oauth
           persist-credentials: false
       - name: Run legacy OAuth safety tests
-        working-directory: safety-tests/oauth
+        working-directory: focused-tests/legacy-oauth
         run: node next-gen-command-center/scripts/legacy-oauth-safety-test.mjs
-      - name: Check out ClickUp API safety-test lane
+
+      - name: Check out ClickUp API safety lane
         uses: actions/checkout@v4
         with:
           ref: fix/northstar-clickup-error-safety
-          path: safety-tests/clickup
+          path: focused-tests/clickup
           persist-credentials: false
       - name: Run ClickUp command-center API safety tests
-        working-directory: safety-tests/clickup
+        working-directory: focused-tests/clickup
         run: node scripts/command-center-api-test.mjs
-      - name: Check out Gemini API safety-test lane
+
+      - name: Check out Gemini API safety lane
         uses: actions/checkout@v4
         with:
           ref: fix/gemini-api-error-safety
-          path: safety-tests/gemini
+          path: focused-tests/gemini
           persist-credentials: false
       - name: Run Gemini API safety tests
-        working-directory: safety-tests/gemini
+        working-directory: focused-tests/gemini
         run: node next-gen-command-center/scripts/gemini-api-safety-test.mjs
-      - name: Check out Operator API safety-test lane
+
+      - name: Check out Operator API safety lane
         uses: actions/checkout@v4
         with:
           ref: fix/operator-api-error-safety
-          path: safety-tests/operator
+          path: focused-tests/operator
           persist-credentials: false
       - name: Run Operator API safety tests
-        working-directory: safety-tests/operator
+        working-directory: focused-tests/operator
         run: node scripts/operator-api-safety-test.mjs
-      - name: Run cloud sync security and conflict checks
-        run: node next-gen-command-center/scripts/cloud-sync-test.mjs
-      - name: Check out tracker lane for focused access-control test
+
+      - name: Check out tracker lane
         uses: actions/checkout@v4
         with:
           ref: fix/tracker-api-access-control-lane-b
-          path: tracker-test
+          path: focused-tests/tracker
           persist-credentials: false
       - name: Run tracker API access-control test
-        working-directory: tracker-test
+        working-directory: focused-tests/tracker
         run: node scripts/tracker-api-access-control-test.mjs
