@@ -16,7 +16,7 @@ const checks = [
   ["uses the dedicated Northstar Supabase project", html.includes("https://vzjwhjdjglbariymurjp.supabase.co")],
   ["client configuration contains a publishable key, not a privileged key", /NORTHSTAR_SUPABASE_PUBLISHABLE_KEY='sb_publishable_/.test(html) && !/service_role|sb_secret_|SUPABASE_SERVICE_ROLE_KEY/i.test(html)],
   ["has explicit sign-in, account creation and sign-out", clientScript.includes("signInWithPassword") && clientScript.includes("auth.signUp") && clientScript.includes("auth.signOut")],
-  ["cloud sync is opt-in and defaults off", clientScript.includes("localStorage.getItem('northstar-cloud-sync-opt-in')==='true'") && clientScript.includes("Enable cloud sync")],
+  ["cloud sync is opt-in and defaults off", clientScript.includes("localStorage.getItem('northstar-cloud-sync-opt-in')==='true'") && html.includes("Enable cloud sync")],
   ["initial upload and download require a confirmed complete backup", clientScript.includes("if(!document.getElementById('cloudBackupConfirmed').checked)") && html.includes("COMPLETE backup (.zip)")],
   ["simultaneous local and cloud data are surfaced as a conflict", clientScript.includes("if(local&&remote)") && clientScript.includes("Neither copy has been changed")],
   ["workspace writes use optimistic concurrency with updated_at", clientScript.includes(".eq('updated_at',cloudBaseUpdatedAt)") && clientScript.includes("Cloud workspace changed in another session")],
