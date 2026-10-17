@@ -17,9 +17,9 @@ const dateNormalizerMatch = clientScript.match(/function normalizeImportedDate\(
 assert.ok(dateNormalizerMatch, "date normalizer can be isolated for behavioral regression tests");
 const normalizeImportedDate = new Function(dateNormalizerMatch[0].replace(/\nfunction setSpreadsheetStatus$/, "") + "\nreturn normalizeImportedDate;")();
 
-const zipFunctionsMatch = clientScript.match(/function zipCrc32\\([\\s\\S]*?(?=async function exportCompleteBackup)/);
+const zipFunctionsMatch = clientScript.match(/function zipCrc32\([\s\S]*?(?=async function exportCompleteBackup)/);
 assert.ok(zipFunctionsMatch, "ZIP backup helpers can be isolated for behavioral regression tests");
-const zipTools = new Function(zipFunctionsMatch[0] + "\\nreturn { zipCrc32, makeNorthstarZip, readNorthstarZip };")();
+const zipTools = new Function(zipFunctionsMatch[0] + "\nreturn { zipCrc32, makeNorthstarZip, readNorthstarZip };")();
 const encoder = new TextEncoder();
 const validZipBuffer = await zipTools.makeNorthstarZip([
   { name: "northstar-backup.json", data: encoder.encode('{"tasks":[],"transactions":[]}') },
