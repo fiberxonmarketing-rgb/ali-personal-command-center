@@ -1,0 +1,28 @@
+name: Northstar smoke checks
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "next-gen-command-center/**"
+      - ".github/workflows/northstar-smoke.yml"
+  pull_request:
+    paths:
+      - "next-gen-command-center/**"
+      - ".github/workflows/northstar-smoke.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Run dependency-free smoke checks
+        run: node next-gen-command-center/scripts/smoke-test.mjs
