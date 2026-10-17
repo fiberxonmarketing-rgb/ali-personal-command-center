@@ -16,4 +16,31 @@ async function plan(command){const raw=String(command||"").trim();if(!raw)return
  if(/^(create|add|capture|remember|make)\s+(a\s+)?(task|item|todo|to do)\b/i.test(raw)){const name=raw.replace(/^(create|add|capture|remember|make)\s+(a\s+)?(task|item|todo|to do)\s*[:\\-]?\s*/i,"").trim();const k=listFor(raw);const ts=await tasks(LISTS[k]);const dup=ts.find(t=>active(t)&&norm(t.name)===norm(name));if(dup)return{ok:true,summary:"Duplicate prevented: “"+dup.name+"” already exists in "+names[k]+"."};return{ok:true,needsConfirmation:true,action:"create",list:k,name,summary:"Create “"+name+"” in "+names[k]+"."};}
  return{ok:true,summary:"Try: create task: … · complete <task-id> · archive <task-id> · set <task-id> to <status> · I received PKR 5,000 from Huvard."};}
 async function execute(p){if(p.action==="complete"){await api("/task/"+p.taskId,{method:"PUT",body:JSON.stringify({status:"completed"})});return{message:"Task completed in ClickUp.",taskId:p.taskId};}if(p.action==="create"){const d=await api("/list/"+LISTS[p.list]+"/task",{method:"POST",body:JSON.stringify({name:p.name,status:defaultStatus[p.list]||"to do",priority:3,markdown_content:"Created by ALI Personal Command Center Operator."})});return{message:"Created “"+p.name+"” in "+names[p.list]+".",task:d};}if(p.action==="update"){await api("/task/"+p.taskId,{method:"PUT",body:JSON.stringify({status:p.status})});return{message:"ClickUp task updated.",taskId:p.taskId};}if(p.action==="multi-update"){for(const a of p.actions){const task=await api("/task/"+a.taskId);await api("/task/"+a.taskId,{method:"PUT",body:JSON.stringify({status:a.status})});if(/received|paid/i.test(a.status)){const f=(task.custom_fields||[]).find(x=>String(x.name||"").toLowerCase()==="payment status");const o=f?.type_config?.options?.find(x=>/received|paid|completed/i.test(String(x.name)));if(f&&o)await api("/task/"+a.taskId+"/field/"+f.id,{method:"POST",body:JSON.stringify({value:o.id})});}}return{message:"Money/waiting records updated.",results:p.actions};}if(p.action==="archive"){await api("/task/"+p.taskId,{method:"PUT",body:JSON.stringify({archived:true})});return{message:"Task archived in ClickUp.",taskId:p.taskId};}throw Error("Unsupported action");}
-export default async function handler(req,res){const key=process.env.COMMAND_CENTER_ACCESS_KEY;if(!key||req.headers["x-command-center-key"]!==key)return res.status(401).json({ok:false,error:"Unauthorized"});if(!process.env.CLICKUP_API_TOKEN)return res.status(500).json({ok:false,error:"CLICKUP_API_TOKEN missing"});if(req.method!=="POST")return res.status(405).json({ok:false,error:"Method not allowed"});try{const b=typeof req.body==="string"?JSON.parse(req.body):req.body||{};const p=await plan(b.command);if(b.mode==="plan")return res.status(200).json(p);if(b.mode==="execute"){if(b.confirm!==true)return res.status(400).json({ok:false,error:"Explicit confirmation required"});if(!p.needsConfirmation)return res.status(409).json({ok:false,error:"Command is no longer actionable",plan:p});return res.status(200).json({ok:true,...await execute(p)});}return res.status(400).json({ok:false,error:"mode must be plan or execute"});}catch(e){return res.status(500).json({ok:false,error:e.message});}}
+export default async function handler(req,res){
+  // Operator requests can contain private task and financial context; never cache any response.
+  res.setHeader("Cache-Control","private, no-store, max-age=0");
+  res.setHeader("X-Content-Type-Options","nosniff");
+  if(req.method!=="POST"){
+    res.setHeader("Allow","POST");
+    return res.status(405).json({ok:false,error:"Method not allowed"});
+  }
+  const key=process.env.COMMAND_CENTER_ACCESS_KEY;
+  if(!key||req.headers?.["x-command-center-key"]!==key)return res.status(401).json({ok:false,error:"Unauthorized"});
+  if(!process.env.CLICKUP_API_TOKEN)return res.status(503).json({ok:false,error:"Operator service is not configured"});
+  let b;
+  try { b=typeof req.body==="string"?JSON.parse(req.body):req.body||{}; }
+  catch { return res.status(400).json({ok:false,error:"Invalid JSON request body"}); }
+  try{
+    const p=await plan(b.command);
+    if(b.mode==="plan")return res.status(200).json(p);
+    if(b.mode==="execute"){
+      if(b.confirm!==true)return res.status(400).json({ok:false,error:"Explicit confirmation required"});
+      if(!p.needsConfirmation)return res.status(409).json({ok:false,error:"Command is no longer actionable",plan:p});
+      return res.status(200).json({ok:true,...await execute(p)});
+    }
+    return res.status(400).json({ok:false,error:"mode must be plan or execute"});
+  }catch{
+    // Do not expose ClickUp, network, or upstream error details to callers.
+    return res.status(502).json({ok:false,error:"Operator request failed. Check the connection and try again."});
+  }
+}
