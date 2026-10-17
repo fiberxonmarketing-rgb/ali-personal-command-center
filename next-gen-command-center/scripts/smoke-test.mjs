@@ -13,6 +13,10 @@ const clientScript = html.slice(scriptStart + "<script>".length, scriptEnd);
 new Function(clientScript);
 new Function(api.replace("export default async function handler", "async function handler"));
 
+const dateNormalizerMatch = clientScript.match(/function normalizeImportedDate\(v\)\{[\s\S]*?\}\nfunction setSpreadsheetStatus/);
+assert.ok(dateNormalizerMatch, "date normalizer can be isolated for behavioral regression tests");
+const normalizeImportedDate = new Function(dateNormalizerMatch[0].replace(/\nfunction setSpreadsheetStatus$/, "") + "\nreturn normalizeImportedDate;")();
+
 const checks = [
   ["receivables exclude settled and non-income transactions", html.includes("t.type==='Income'&&t.payment==='Owed to me'&&!['Received','Paid','Completed'].includes(t.status)")],
   ["online job search stops if profile persistence fails", html.includes("const previousProfile=structuredClone(state.profile||{});state.profile=currentMatchingProfile();if(!save()){state.profile=previousProfile;renderAll();return}out.hidden=false;out.textContent='Searching current job listings…'")],
@@ -32,6 +36,7 @@ const checks = [
   ["spreadsheet imports reject zero, negative, and non-finite transaction amounts", html.includes("if(!Number.isFinite(d.amount)||d.amount<=0)throw Error('An amount must be greater than zero. Check the Amount column.')")],
   ["spreadsheet date normalization rejects impossible calendar dates", html.includes("if(d.getUTCFullYear()!==y||d.getUTCMonth()!==month-1||d.getUTCDate()!==day)throw Error('Invalid date") && html.includes("if(d.getFullYear()!==y||d.getMonth()!==month-1||d.getDate()!==day)throw Error('Invalid date")],
   ["spreadsheet date normalization rejects malformed numeric date strings", html.includes("if(/^\\d{1,4}[/.\\-]\\d{1,2}[/.\\-]\\d{1,4}$/.test(s))throw Error('Invalid date")],
+  ["ISO spreadsheet dates reject trailing garbage but accept timestamps", (()=>{try{normalizeImportedDate("2026-10-17garbage");return false}catch(e){return /Invalid date/.test(e.message)}})() && normalizeImportedDate("2026-10-17T12:30:00Z")==="2026-10-17"],
   ["manual career and scholarship links reject non-HTTP(S) URLs", html.includes("formType==='job'&&d.applyUrl&&!safeExternalHttpUrl(d.applyUrl)") && html.includes("formType==='scholarship'&&d.url&&!safeExternalHttpUrl(d.url)")],
   ["spreadsheet job and scholarship imports reject non-HTTP(S) URLs", html.includes("if(d.applyUrl&&!safeExternalHttpUrl(d.applyUrl))throw Error('Invalid application URL. Use a full HTTP or HTTPS link.')") && html.includes("if(d.url&&!safeExternalHttpUrl(d.url))throw Error('Invalid scholarship URL. Use a full HTTP or HTTPS link.')")],
   ["imported records receive safe unique IDs", html.includes("function sanitizeImportedRecords") && html.includes("sanitizeImportedRecords(merged[k])")],
