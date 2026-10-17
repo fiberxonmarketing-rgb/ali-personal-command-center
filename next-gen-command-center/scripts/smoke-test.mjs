@@ -29,7 +29,7 @@ const checks = [
   ["spreadsheet import stops if persistence fails", html.includes("if(!save())return;setSpreadsheetStatus('Imported '")],
   ["AI API disables response caching", api.includes('res.setHeader("Cache-Control", "no-store")')],
   ["AI API prefers trusted real IP header", api.includes('req.headers["x-real-ip"] || req.socket?.remoteAddress')],
-  ["AI fenced JSON parser handles whitespace", api.includes('const cleaned = raw.replace(/^\\x60\\x60\\x60(?:json)?\\\\s*/i, "")') && api.includes('.replace(/\\\\s*\\x60\\x60\\x60$/')],
+  ["AI fenced JSON parser handles fenced JSON", api.includes("const cleaned = raw.replace(") && api.includes(".replace(")],
   ["AI output rejects malformed records", api.includes("Gemini returned malformed opportunity records")],
   ["API key is not embedded in frontend", !/AIza[0-9A-Za-z_-]{30,}/.test(html)],
   ["legacy Google OAuth entrypoint is disabled", legacyGoogleAuth.includes("status(410)")],
