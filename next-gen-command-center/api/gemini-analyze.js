@@ -23,7 +23,9 @@ function safeProfile(value) {
 export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
   if (!process.env.GEMINI_API_KEY) return res.status(503).json({ error: "The AI service key is not configured. Contact the app administrator." });
-  const clientKey = String(req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "unknown").split(",")[0].trim().slice(0, 100);
+  const clientKey = String(req.headers["x-real-ip"] || req.socket?.remoteAddress || req.headers["x-forwarded-for"] || "unknown").split(",")[0].trim().slice(0, 100);
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("X-Content-Type-Options", "nosniff");
   if (!allowRequest(clientKey)) return res.status(429).json({ error: "Too many AI requests from this connection. Please wait a minute and retry." });
   const { type, text, profile: rawProfile = {} } = req.body || {};
   const profile = safeProfile(rawProfile);
@@ -52,7 +54,10 @@ export default async function handler(req, res) {
     const raw = data?.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("").trim();
     if (!raw) return res.status(502).json({ error: "Gemini returned no analysis. Try again; no records were saved." });
     try {
-      const parsed = JSON.parse(raw.replace(/^\`\`\`(?:json)?\\s*/i, "").replace(/\\s*\`\`\`$/, ""));
+      const cleaned = raw.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+      const parsed = JSON.parse(cleaned);
+      if (!parsed || typeof parsed !== "object") return res.status(502).json({ error: "Gemini returned an unexpected result format. Please retry; no records were saved." });
+      if (Array.isArray(parsed) && parsed.some(item => !item || typeof item !== "object" || Array.isArray(item))) return res.status(502).json({ error: "Gemini returned malformed opportunity records. Please retry; no records were saved." });
       return res.status(200).json({ result: parsed });
     } catch {
       return res.status(502).json({ error: "Gemini response was not valid JSON. Please retry; no records were saved." });
