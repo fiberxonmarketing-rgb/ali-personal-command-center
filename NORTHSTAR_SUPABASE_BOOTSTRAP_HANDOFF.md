@@ -50,17 +50,19 @@ Verification performed:
 - Table metadata confirmed the expected columns, primary key, foreign key, and RLS enabled.
 - Exactly four policies were reported for the table.
 - SQL privilege check reported `anon_can_select = false` and `authenticated_can_select = true`.
-- An `updated_at` trigger is installed; its function pins `search_path` to `pg_catalog`.
-- Security and performance advisors returned no lints after the migration was applied.
-- The tracked migration version is `20261017142918`.
+- The baseline migration version is `20261017142918`.
+- A second live migration named `northstar_workspace_cloud_sync` is recorded as version `20261017143005`; it created a private `northstar-documents` Storage bucket (25 MiB limit) and four authenticated-user path ownership policies.
+- Security and performance advisors returned no lints after these changes.
 - The workspace table still has zero rows; no workspace data was inserted.
+- **Drift to reconcile before any CLI push:** the second migration's source file is currently on the in-progress `feat/northstar-auth-cloud-sync` branch with filename `20261017130000_northstar_workspace_cloud_sync.sql`, which does not match the live recorded version `20261017143005` and is not yet present on `main`.
+- **Duplicate trigger to clean up:** the live table currently has two BEFORE UPDATE triggers (`northstar_workspaces_set_updated_at` and `set_northstar_workspace_updated_at`) calling the same function. They are redundant. Keep one trigger and align the tracked migration with the live schema before considering the database baseline fully reconciled.
 
-**Migration bookkeeping:** The baseline migration is now recorded in the live project's migration history as version `20261017142918` and tracked in the repository as `supabase/migrations/20261017142918_northstar_workspaces_baseline.sql`. Its filename and remote version are aligned. The migration was intentionally written to preserve the existing table and is safe to re-run against the current schema. Continue to avoid destructive resets against the live project.
+**Migration bookkeeping:** The baseline migration is recorded in the live project's migration history as version `20261017142918` and tracked in the repository as `supabase/migrations/20261017142918_northstar_workspaces_baseline.sql`. Those versions are aligned. The later cloud-sync migration has a remote/local version mismatch described above. Reconcile that file and the duplicate trigger before using Supabase CLI against production. Never run destructive resets against the live project.
 
 ## Required next implementation steps
 
 1. Inspect the live schema and current branch before changing anything.
-2. Add a tracked migration that accurately represents the live table and policies; validate it against a disposable/local Supabase instance where possible. Do not run destructive reset commands against the live project.
+2. Reconcile the cloud-sync migration version mismatch and remove the redundant `updated_at` trigger through a reviewed, tracked migration. Validate the migration history against the live schema before using Supabase CLI. Do not run destructive reset commands against the live project.
 3. Implement authentication before sync. Never put a service-role/secret key in browser code or any `NEXT_PUBLIC_*` variable. A publishable/anon key may be used in the browser only with correct RLS.
 4. Add explicit sign-in/sign-out and truthful states: signed out, loading, synced, offline/local-only, and error.
 5. Implement an opt-in initial sync. First require the user to download and verify a complete ZIP backup. Do not automatically overwrite cloud or local state if both contain data.
