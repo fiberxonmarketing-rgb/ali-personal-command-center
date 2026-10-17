@@ -106,4 +106,4 @@ assert.equal(providerFailure.statusCode, 502);
 assert.equal(providerFailure.body.error, "Google OAuth token refresh failed");
 assert.equal(JSON.stringify(providerFailure.body).includes("sensitive provider detail"), false);
 
-console.log("PASS: tracker API access-control tests (8 groups)");
+console.log("PASS: tracker API access-control tests (7 groups)");
