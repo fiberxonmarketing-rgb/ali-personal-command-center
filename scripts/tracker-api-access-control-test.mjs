@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 const source = await readFile(new URL("../api/tracker.js", import.meta.url), "utf8");
+const dashboardSource = await readFile(new URL("../index.html", import.meta.url), "utf8");
 const { default: handler } = await import(
   `data:text/javascript;charset=utf-8,${encodeURIComponent(source)}`
 );
@@ -60,6 +61,13 @@ test("tracker remains disabled until verified session authorization exists", asy
       assert.equal(res.statusCode, 405);
       assert.equal(res.headers.allow, "GET");
       assert.equal(fetchCalls, 0);
+    });
+
+    await t.test("root dashboard disables the tracker caller and explains why", async () => {
+      const refreshTracker = dashboardSource.match(/async function refreshTracker\(\)\{([\s\S]*?)\n\}/);
+      assert.ok(refreshTracker, "root dashboard must define refreshTracker");
+      assert.match(refreshTracker[1], /temporarily disabled until verified user-session authorization is available/);
+      assert.doesNotMatch(refreshTracker[1], /fetch\(["']\/api\/tracker["']/);
     });
   } finally {
     globalThis.fetch = originalFetch;
