@@ -13,10 +13,10 @@ assert.ok(scriptStart >= 0 && scriptEnd > scriptStart, "main inline script exist
 const clientScript = html.slice(scriptStart + "<script>".length, scriptEnd);
 new Function(clientScript);
 
-const defaultsMatch = html.match(/const defaults=(\\{[\\s\\S]*?\\});\\nlet storageLoadError/);
+const defaultsMatch = html.match(/const defaults=(\{[\s\S]*?\});\nlet storageLoadError/);
 assert.ok(defaultsMatch, "workspace defaults can be isolated for regression tests");
 const workspaceDefaults = new Function("return (" + defaultsMatch[1] + ")")();
-const hasDataMatch = clientScript.match(/function workspaceHasData\\(w\\)\\{([\\s\\S]*?)\\}\\nfunction localWorkspaceHasData/);
+const hasDataMatch = clientScript.match(/function workspaceHasData\(w\)\{([\s\S]*?)\}\nfunction localWorkspaceHasData/);
 assert.ok(hasDataMatch, "workspaceHasData function exists");
 const workspaceHasData = new Function("defaults", "return function workspaceHasData(w){" + hasDataMatch[1] + "}") (workspaceDefaults);
 const emptyCollections = { tasks: [], transactions: [], jobs: [], scholarships: [], courses: [], projects: [], documents: [], reviews: {} };
