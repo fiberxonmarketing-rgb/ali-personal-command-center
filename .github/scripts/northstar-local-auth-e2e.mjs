@@ -427,7 +427,7 @@ async function run() {
   assert.ok(migrationSource.includes("Users can create their own Northstar workspace"), "Source migration defines owner-scoped workspace inserts");
   assert.ok(migrationSource.includes("Northstar users can read their own documents"), "Source migration defines private document reads");
   assert.ok(migrationSource.includes("storage.foldername(name)"), "Source migration restricts document paths by owner");
-  const localFixtureSql = \`create table public.northstar_workspaces (
+  const localFixtureSql = `create table public.northstar_workspaces (
   user_id uuid primary key references auth.users(id) on delete cascade,
   workspace jsonb not null default '{}'::jsonb,
   schema_version integer not null default 1 check (schema_version >= 1),
@@ -482,7 +482,7 @@ create policy "Northstar users can update their own documents"
 create policy "Northstar users can delete their own documents"
   on storage.objects for delete to authenticated
   using (bucket_id = 'northstar-documents' and (storage.foldername(name))[1] = (select auth.uid())::text);
-\`;
+`;
   writeFileSync(path.join(localMigrations, "20261017160000_northstar_local_e2e_fixture.sql"), localFixtureSql);
   assert.doesNotMatch(localFixtureSql, /\$\$/, "Local E2E schema fixture contains no dollar-quoted blocks");
 
