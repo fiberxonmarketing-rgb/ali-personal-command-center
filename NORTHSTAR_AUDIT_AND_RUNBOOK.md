@@ -50,3 +50,49 @@
 3. Save one copy outside the browser and another in a separate safe location.
 4. Periodically test restoration using a disposable browser profile.
 5. Do not clear browser site data until a complete ZIP has been created and checked.
+
+
+## Supabase authentication and cloud sync (opt-in)
+
+The browser client uses the Northstar project's **publishable** API key only. Publishable keys are public identifiers, not secrets; row-level security is the authorization boundary. Never place a Supabase secret/service-role key or database password in HTML, JavaScript, GitHub, Vercel public variables, logs, or screenshots. The paused `Fiberxon Project` is not used by this feature.
+
+- Project URL: `https://vzjwhjdjglbariymurjp.supabase.co`
+- Client configuration: `NORTHSTAR_SUPABASE_URL` and `NORTHSTAR_SUPABASE_PUBLISHABLE_KEY` constants in `next-gen-command-center/index.html` (the latter is public by design).
+- No server-side Supabase secret is required for this static client flow.
+- Existing server-side environment variable names remain separate and unchanged: `GEMINI_API_KEY` (AI endpoint, server-side only), and `COMMAND_CENTER_ACCESS_KEY` / `CLICKUP_API_TOKEN` for the existing operator endpoints. Do not change ClickUp configuration as part of cloud sync.
+
+### Auth and first-sync setup
+
+1. In the Northstar Supabase dashboard, confirm Auth email/password sign-in is enabled and set the Site URL plus allowed redirect URLs to the deployed Northstar origin (and any local test origin). Email confirmation may be required for new accounts; create/sign in using an account you control.
+2. Deploy the branch only through the normal reviewed PR workflow. Do not add privileged credentials to Vercel client variables.
+3. In Northstar, create/sign in to your account. Sync remains off until you click **Enable cloud sync**.
+4. Open Import / Export and download **COMPLETE backup (.zip)**. Verify the ZIP opens and includes each expected document binary. JSON export alone is not complete.
+5. Tick the backup confirmation and explicitly choose **Upload browser workspace** or **Use cloud workspace**. If both copies contain data, the app shows a conflict and performs no initial write until you choose. Never choose blindly.
+6. After that first choice, browser saves use a version-checked cloud write. If another session changes the cloud row, writes pause and the app reports a conflict. Click **Check again** and choose a copy deliberately.
+7. Cloud document binaries use the private `northstar-documents` bucket and user-prefixed object paths. A missing local binary blocks upload. A missing/unreadable cloud binary blocks workspace replacement.
+
+### Migration history and schema
+
+- Remote migration history was inspected before adding files. The remote versions are `20261017142918_northstar_workspaces_baseline_20261017`, `20261017143005_northstar_workspace_cloud_sync`, and `20261017144124_northstar_deduplicate_workspace_updated_at_trigger`.
+- Corresponding files live in `supabase/migrations/`. The baseline is retained as a historical, non-destructive `CREATE TABLE IF NOT EXISTS` migration. The cloud-sync migration is idempotent, reconciles policies/grants, adds the `updated_at` trigger and private Storage bucket/policies, and never drops/recreates the workspace table. A follow-up migration removes a duplicate timestamp trigger while preserving the original canonical trigger.
+- Use a disposable local Supabase stack to validate future DDL where possible. Do not run `supabase db reset`, destructive schema resets, or ad-hoc table recreation against the live project.
+- For a fresh local environment: install the Supabase CLI, start the local stack, and apply the checked-in migrations in timestamp order. For the existing remote project, first inspect `supabase migration list`; never blindly push if remote/local versions differ. The live versions were already applied through the Supabase migration tool during this implementation.
+- Verify after DDL with `supabase migration list`, `supabase db diff`, table/policy queries, and Supabase security/performance advisors. Current RLS policies use `auth.uid() = user_id` for SELECT/INSERT/UPDATE/DELETE; UPDATE has both `USING` and `WITH CHECK`. Authenticated table grants are CRUD-only; anonymous grants are revoked.
+
+### Recovery and rollback
+
+1. Before any first sync or cloud replacement, download and verify a complete ZIP backup outside the browser.
+2. If a cloud write fails or concurrency check fails, do not repeatedly retry blindly. Keep the browser copy, export another ZIP, inspect the cloud row, and make an explicit choice.
+3. To disable sync, sign out and leave cloud sync unused; local storage continues to work. This does not delete cloud data. Cloud records and Storage objects are intentionally not auto-deleted on sign-out.
+4. If a release causes problems, revert the application code through a reviewed Git revert or promote a known-good Vercel deployment after verifying the target. Do not roll back by dropping tables or deleting storage objects.
+5. A schema rollback must be a new forward migration that preserves existing rows and private document objects. Never use destructive reset commands against the live Northstar project.
+
+### Automated coverage and known limits
+
+Run:
+```sh
+node next-gen-command-center/scripts/smoke-test.mjs
+node next-gen-command-center/scripts/cloud-sync-test.mjs
+```
+
+The cloud-sync test validates source/security invariants, optimistic concurrency guards, opt-in/conflict handling, migration policies, and private Storage policy definitions. It is **not** a substitute for browser-driven tests using two real test accounts. Before enabling real personal data sync, manually verify sign-in/confirmation, two-account RLS isolation, offline failure, conflicting sessions, first upload/download, ZIP recovery, and document upload/download/delete. No real user workspace is migrated automatically by this code.

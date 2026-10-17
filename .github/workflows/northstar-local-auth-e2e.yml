@@ -1,0 +1,48 @@
+name: Northstar local authenticated E2E
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "next-gen-command-center/**"
+      - "supabase/migrations/**"
+      - ".github/scripts/northstar-local-auth-e2e.mjs"
+      - ".github/workflows/northstar-local-auth-e2e.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: northstar-local-authenticated-e2e
+  cancel-in-progress: true
+
+jobs:
+  local-authenticated-e2e:
+    name: Disposable local Supabase, Mailpit, and Chromium
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Check out reviewed PR source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install pinned Supabase CLI
+        uses: supabase/setup-cli@v3
+        with:
+          version: "2.119.0"
+
+      - name: Install Playwright and Chromium
+        run: |
+          npm init -y
+          npm install --no-save --no-package-lock playwright@1.64.1
+          npx playwright install --with-deps chromium
+
+      - name: Run local authenticated E2E
+        run: node .github/scripts/northstar-local-auth-e2e.mjs
