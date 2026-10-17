@@ -50,10 +50,12 @@ Verification performed:
 - Table metadata confirmed the expected columns, primary key, foreign key, and RLS enabled.
 - Exactly four policies were reported for the table.
 - SQL privilege check reported `anon_can_select = false` and `authenticated_can_select = true`.
-- Security advisor returned no lints immediately after this setup.
-- No workspace rows or user data were inserted.
+- An `updated_at` trigger is installed; its function pins `search_path` to `pg_catalog`.
+- Security and performance advisors returned no lints after the migration was applied.
+- The tracked migration version is `20261017142918`.
+- The workspace table still has zero rows; no workspace data was inserted.
 
-**Migration bookkeeping warning:** The bootstrap SQL was executed directly via the Supabase SQL tool, so it may not yet exist in repository migration history. Do not blindly re-run DDL or assume migration history is synchronized. Use the current Supabase CLI documentation and available tooling to create a proper versioned migration, compare against the live schema, and document the existing bootstrap without dropping/recreating the table.
+**Migration bookkeeping:** The baseline migration is now recorded in the live project's migration history as version `20261017142918` and tracked in the repository as `supabase/migrations/20261017142918_northstar_workspaces_baseline.sql`. Its filename and remote version are aligned. The migration was intentionally written to preserve the existing table and is safe to re-run against the current schema. Continue to avoid destructive resets against the live project.
 
 ## Required next implementation steps
 
