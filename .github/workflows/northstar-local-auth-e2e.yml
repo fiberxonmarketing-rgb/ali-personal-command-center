@@ -13,6 +13,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: northstar-local-authenticated-e2e
+  cancel-in-progress: true
+
 jobs:
   local-authenticated-e2e:
     name: Disposable local Supabase, Mailpit, and Chromium
@@ -32,7 +36,7 @@ jobs:
       - name: Install pinned Supabase CLI
         uses: supabase/setup-cli@v3
         with:
-          version: "2.117.0"
+          version: "2.119.0"
 
       - name: Install Playwright and Chromium
         run: |
