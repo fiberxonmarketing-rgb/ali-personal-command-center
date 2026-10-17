@@ -367,7 +367,7 @@ async function startMobileChecks(context) {
   assert.equal(await page.locator("#quickAdd").isVisible(), true, "Quick Add remains available on small screens");
   await page.locator("#menuBtn").click();
   assert.equal(await page.locator("#sidebar").evaluate(element => element.classList.contains("open")), true, "Mobile sidebar opens");
-  await page.locator('#nav button[data-page="data"]').click();
+  await page.locator('#sidebar [data-page="data"]').click();
   await page.locator("#page-data").waitFor({ state: "visible" });
   assert.equal(await page.locator("#sidebar").evaluate(element => element.classList.contains("open")), false, "Sidebar closes after navigation");
   const dataPage = await page.evaluate(() => ({ width: document.documentElement.scrollWidth, viewport: window.innerWidth }));
