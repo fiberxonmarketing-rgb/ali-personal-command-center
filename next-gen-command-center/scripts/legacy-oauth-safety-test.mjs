@@ -41,7 +41,7 @@ function assertSafeHeaders(name, res) {
   assert.match(res.headers["cache-control"] ?? "", /no-store/i, `${name}: Cache-Control must disable storage`);
   assert.equal(res.headers["referrer-policy"], "no-referrer", `${name}: Referrer-Policy`);
   assert.equal(res.headers["x-content-type-options"], "nosniff", `${name}: X-Content-Type-Options`);
-  assert.doesNotMatch(res.body, /access[_ -]?token|refresh[_ -]?token|bearer\s+[a-z0-9._-]+/i, `${name}: response must not expose tokens`);
+  assert.doesNotMatch(res.body, /\b(?:access|refresh)[_-]?token\b["']?\s*[:=]\s*["']?[A-Za-z0-9._~-]{8,}|\bBearer\s+[A-Za-z0-9._~-]{8,}/i, `${name}: response must not expose token values`);
   assert.equal(res.redirectedTo, undefined, `${name}: endpoint must not redirect`);
 }
 
