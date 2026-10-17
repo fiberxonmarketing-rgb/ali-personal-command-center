@@ -14,6 +14,13 @@ new Function(clientScript);
 new Function(api.replace("export default async function handler", "async function handler"));
 
 const checks = [
+  ["failed saves restore the last persisted state", html.includes("lastSavedState=structuredClone(state)") && html.includes("state=structuredClone(lastSavedState)")],
+  ["receivables only count unpaid income transactions", html.includes("t.type==='Income'&&t.payment==='Owed to me'&&!['Received','Paid','Completed'].includes(t.status)")],
+  ["document blob is removed only after metadata saves", html.includes("if(save()){await removeDocumentBlob(d.id);toast('Document deleted')}")],
+  ["document linking stops when persistence fails", html.includes("if(!save()){state=previousState;renderAll();return}closeDocumentPicker()")],
+  ["online AI actions stop when profile save fails", html.includes("state.profile=currentMatchingProfile();if(!save())return;out.hidden=false;out.textContent='Analysing…'")],
+  ["profile success message depends on successful save", html.includes("if(save())toast('Matching profile saved on this device')")],
+  ["weekly review success message depends on successful save", html.includes("if(save())toast('Weekly review saved')")],
   ["form keeps the modal open and rolls back in-memory changes when storage save fails", html.includes("const previousState=structuredClone(state)") && html.includes("if(!save()){state=previousState;renderAll();return}closeModal()")],
   ["delete does not report success when storage save fails", html.includes("if(save())toast('Record deleted');else{state=previousState;renderAll()}")],
   ["spreadsheet import reports failure and rolls back when storage save fails", html.includes("Import was not saved. Your existing records were restored in memory")],
