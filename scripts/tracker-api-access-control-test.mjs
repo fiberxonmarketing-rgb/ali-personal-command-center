@@ -25,7 +25,7 @@ async function invoke(req) {
 }
 
 const envKeys = [
-  "TRACKER_API_TOKEN",
+  "COMMAND_CENTER_ACCESS_KEY",
   "GOOGLE_REFRESH_TOKEN",
   "GOOGLE_CLIENT_ID",
   "GOOGLE_CLIENT_SECRET",
@@ -44,8 +44,8 @@ test("tracker API access-control regression tests", async (t) => {
       throw new Error("External fetch must not run for unauthorized requests");
     };
 
-    await t.test("GET without configured tracker token fails closed before network calls", async () => {
-      delete process.env.TRACKER_API_TOKEN;
+    await t.test("GET without configured command-center key fails closed before network calls", async () => {
+      delete process.env.COMMAND_CENTER_ACCESS_KEY;
       fetchCalls = 0;
       const res = await invoke({ method: "GET", headers: {} });
       assert.equal(res.statusCode, 503);
@@ -55,8 +55,8 @@ test("tracker API access-control regression tests", async (t) => {
     });
 
     await t.test("missing and invalid bearer tokens are rejected before network calls", async () => {
-      process.env.TRACKER_API_TOKEN = "expected-test-token";
-      for (const headers of [{}, { authorization: "Bearer wrong-token" }]) {
+      process.env.COMMAND_CENTER_ACCESS_KEY = "expected-test-token";
+      for (const headers of [{}, { "x-command-center-key": "wrong-token" }]) {
         fetchCalls = 0;
         const res = await invoke({ method: "GET", headers });
         assert.equal(res.statusCode, 401);
@@ -69,7 +69,7 @@ test("tracker API access-control regression tests", async (t) => {
     });
 
     await t.test("authorized bearer token may proceed to Google OAuth and Sheets", async () => {
-      process.env.TRACKER_API_TOKEN = "expected-test-token";
+      process.env.COMMAND_CENTER_ACCESS_KEY = "expected-test-token";
       fetchCalls = 0;
       globalThis.fetch = async (url) => {
         fetchCalls += 1;
@@ -87,7 +87,7 @@ test("tracker API access-control regression tests", async (t) => {
       };
       const res = await invoke({
         method: "GET",
-        headers: { authorization: "Bearer expected-test-token" },
+        headers: { "x-command-center-key": "expected-test-token" },
       });
       assert.equal(res.statusCode, 200);
       assert.equal(res.body.ok, true);
