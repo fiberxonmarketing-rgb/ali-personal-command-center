@@ -438,7 +438,7 @@ async function run() {
   const status = JSON.parse(command("supabase", ["status", "--output-format", "json"], localRoot));
   const vars = status.env || {};
   const endpoints = status.endpoints || {};
-  const apiUrl = vars.API_URL || findLocalEndpointUrl(endpoints, /(^|\\.)api\\.rest$|(^|\\.)rest$/i);
+  const apiUrl = vars.API_URL || findLocalEndpointUrl(endpoints, /api|rest/i);
   const publishableKey = vars.PUBLISHABLE_KEY || vars.ANON_KEY || "";
   const mailpitUrl = vars.MAILPIT_URL || vars.INBUCKET_URL || vars.INBUCKET_WEB_URL ||
     findLocalEndpointUrl(endpoints, /mailpit|inbucket|local_smtp/i);
