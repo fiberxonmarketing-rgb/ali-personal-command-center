@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
@@ -419,17 +419,22 @@ async function run() {
   writeFileSync(path.join(localSupabaseDir, "config.toml"), config);
   cpSync(MIGRATIONS, localMigrations, { recursive: true });
 
-  // The trigger body is adapted only in the disposable local migration copy.
-  // Match valid double-dollar quoting and older single-dollar content, while
-  // tolerating line-wrap/whitespace differences from checkout normalization.
-  const localBaseline = path.join(localMigrations, "20261017142918_northstar_workspaces_baseline_20261017.sql");
-  const localBaselineSql = readFileSync(localBaseline, "utf8");
-  const triggerBody = /as\s+(\${1,2})\s*begin\s+new\.updated_at\s*:=\s*now\(\);\s*return\s+new;\s*end;\s*(\${1,2})\s*;/i;
-  assert.match(localBaselineSql, triggerBody, "Expected timestamp trigger function in local migration copy");
-  writeFileSync(localBaseline, localBaselineSql.replace(
-    triggerBody,
-    "as 'begin new.updated_at := now(); return new; end;';"
-  ));
+  // Supabase receives disposable, normalized migration copies only. Rewrite
+  // dollar-quoted anonymous blocks and PL/pgSQL function bodies as equivalent
+  // SQL single-quoted bodies so the local CLI's migration path is consistent.
+  // Checked-in migrations and any hosted project are never modified.
+  for (const fileName of readdirSync(localMigrations).filter(name => name.endsWith(".sql")).sort()) {
+    const filePath = path.join(localMigrations, fileName);
+    let sql = readFileSync(filePath, "utf8");
+    sql = sql.replace(/\bDO\s+\$\$\s*([\s\S]*?)\s*\$\$\s*;/gi, (_whole, body) =>
+      "DO '" + body.trim().replace(/'/g, "''") + "';"
+    );
+    sql = sql.replace(/\bAS\s+\$\$\s*([\s\S]*?)\s*\$\$\s*;/gi, (_whole, body) =>
+      "AS '" + body.trim().replace(/'/g, "''") + "';"
+    );
+    assert.doesNotMatch(sql, /\b(?:DO|AS)\s+\$\$/i, "Dollars are normalized in local copy: " + fileName);
+    writeFileSync(filePath, sql);
+  }
 
   console.log("Starting an isolated local Supabase stack with dynamically allocated ports and email confirmations enabled...");
   // Mark cleanup active before startup so even a partial Docker start is stopped.
