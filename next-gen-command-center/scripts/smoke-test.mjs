@@ -14,6 +14,10 @@ new Function(clientScript);
 new Function(api.replace("export default async function handler", "async function handler"));
 
 const checks = [
+  ["form keeps the modal open and rolls back in-memory changes when storage save fails", html.includes("const previousState=structuredClone(state)") && html.includes("if(!save()){state=previousState;renderAll();return}closeModal()")],
+  ["delete does not report success when storage save fails", html.includes("if(save())toast('Record deleted');else{state=previousState;renderAll()}")],
+  ["spreadsheet import reports failure and rolls back when storage save fails", html.includes("Import was not saved. Your existing records were restored in memory")],
+  ["settled receivable is cleared before Expense status normalization", html.includes("const receivableMarkedReceived=d.payment==='Owed to me'&&d.status==='Received';if(receivableMarkedReceived)d.payment='Completed';")],
   ["external URL guard is used for career links", html.includes("function safeExternalHttpUrl") && html.includes("safeExternalHttpUrl(j.applyUrl)")],
   ["imported records receive safe unique IDs", html.includes("function sanitizeImportedRecords") && html.includes("sanitizeImportedRecords(merged[k])")],
   ["bulk BCC email workflow is absent", !html.includes("bccHref") && !html.includes("Bcc application draft")],
