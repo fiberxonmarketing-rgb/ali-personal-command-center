@@ -80,7 +80,6 @@ const aiGetRejected = (await invokeAI({ method: "GET" })).statusCode === 405;
 const aiMissingKeyHandled = (await invokeAI({ apiKey: "" })).statusCode === 503;
 const aiInvalidInputRejected = (await invokeAI({ body: { type: "unknown", text: "x" } })).statusCode === 400;
 const aiOversizeInputRejected = (await invokeAI({ body: { type: "job", text: "x".repeat(30001) } })).statusCode === 413;
-const aiValidResponseNormalized = (() => null)();
 const aiValidResponse = await invokeAI();
 const aiValidResponsePassed = aiValidResponse.statusCode === 200 && Array.isArray(aiValidResponse.body?.result) && aiValidResponse.body.result[0]?.designation === "Assistant";
 const aiMalformedModelOutputRejected = (await invokeAI({
