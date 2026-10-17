@@ -45,7 +45,8 @@ revoke all on public.northstar_workspaces from anon;
 create or replace function public.set_northstar_workspace_updated_at()
 returns trigger
 language plpgsql
-as $$
+set search_path = pg_catalog
+as $
 begin
   new.updated_at = now();
   return new;
