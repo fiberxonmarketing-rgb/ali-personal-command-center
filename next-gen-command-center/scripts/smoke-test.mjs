@@ -35,6 +35,7 @@ const checks = [
   ["restore confirms destructive replacement", html.includes("Replace the current workspace with this backup?")],
   ["complete ZIP backup and CRC checks exist", html.includes("Download COMPLETE backup (.zip)") && html.includes("zipCrc32")],
   ["AI API disables response caching", api.includes('res.setHeader("Cache-Control", "no-store")')],
+  ["AI request has a bounded timeout", api.includes("signal: AbortSignal.timeout(45_000)") && api.includes("res.status(504)")],
   ["AI API prefers trusted real IP header", api.includes('req.headers["x-real-ip"] || req.socket?.remoteAddress')],
   ["AI fenced JSON parser handles whitespace", api.includes('const cleaned = raw.replace(/^\x60\x60\x60(?:json)?\\s*/i, "")') && api.includes('.replace(/\\s*\x60\x60\x60$/')],
   ["AI output rejects malformed records", api.includes("Gemini returned malformed opportunity records")],
