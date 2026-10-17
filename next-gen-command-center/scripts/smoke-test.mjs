@@ -36,6 +36,8 @@ const checks = [
   ["individual email drafts are present", html.includes("Individual CV email drafts") && html.includes("Open individual draft")],
   ["scholarship application follow-ups and document checklist exist", html.includes("followupsDue") && html.includes("submissionDate") && html.includes("requiredDocuments") && html.includes("scholarshipChecklist")],
   ["restore confirms destructive replacement", html.includes("Replace the current workspace with this backup?")],
+  ["unreadable or malformed workspace storage blocks writes instead of overwriting the original value", html.includes("let storageLoadError=null,rawStorageSnapshot=null;") && html.includes("if(storageLoadError){toast('Workspace storage could not be read safely.") && html.includes("Saved workspace data is not a JSON object.")],
+  ["storage recovery UI can export the raw saved value without parsing or rewriting it", html.includes("id="storageRecovery"") && html.includes("id="downloadStorageRecovery"") && html.includes("download('northstar-storage-recovery-'+todayISO()+'.txt',rawStorageSnapshot")],
   ["complete ZIP backup and CRC checks exist", html.includes("Download COMPLETE backup (.zip)") && html.includes("zipCrc32")],
   ["AI API disables response caching", api.includes('res.setHeader("Cache-Control", "no-store")')],
   ["AI request has a bounded timeout", api.includes("signal: AbortSignal.timeout(45_000)") && api.includes("res.status(504)")],
