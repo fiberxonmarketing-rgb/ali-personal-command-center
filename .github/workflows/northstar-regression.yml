@@ -7,6 +7,7 @@ on:
       - "next-gen-command-center/**"
       - "supabase/migrations/**"
       - "api/**"
+      - "scripts/**"
       - ".github/workflows/northstar-regression.yml"
   push:
     branches: [main]
@@ -14,6 +15,7 @@ on:
       - "next-gen-command-center/**"
       - "supabase/migrations/**"
       - "api/**"
+      - "scripts/**"
       - ".github/workflows/northstar-regression.yml"
   workflow_dispatch:
 
@@ -42,3 +44,12 @@ jobs:
         run: node next-gen-command-center/scripts/smoke-test.mjs
       - name: Run cloud sync security and conflict checks
         run: node next-gen-command-center/scripts/cloud-sync-test.mjs
+      - name: Check out tracker lane for focused access-control test
+        uses: actions/checkout@v4
+        with:
+          ref: fix/tracker-api-access-control-lane-b
+          path: tracker-test
+          persist-credentials: false
+      - name: Run tracker API access-control test
+        working-directory: tracker-test
+        run: node scripts/tracker-api-access-control-test.mjs
