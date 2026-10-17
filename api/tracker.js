@@ -111,6 +111,18 @@ export default async function handler(req,res){
     return res.status(405).json({ok:false,error:"GET only"});
   }
   res.setHeader("Cache-Control","private, no-store, max-age=0");
+
+  // This endpoint returns derived data from a private Google Sheet. Keep access
+  // server-to-server until a user-session authentication flow is implemented.
+  const expectedKey=process.env.COMMAND_CENTER_ACCESS_KEY;
+  if(!expectedKey){
+    return res.status(503).json({ok:false,error:"Tracker access is not configured."});
+  }
+  const providedKey=req.headers?.["x-command-center-key"];
+  if(typeof providedKey!=="string" || providedKey!==expectedKey){
+    return res.status(401).json({ok:false,error:"Unauthorized"});
+  }
+
   const configured=Boolean(process.env.GOOGLE_REFRESH_TOKEN && process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
   if(!configured){
     return res.status(503).json({
