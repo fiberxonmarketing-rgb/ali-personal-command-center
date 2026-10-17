@@ -382,6 +382,7 @@ async function run() {
   const localSupabaseDir = path.join(localRoot, "supabase");
   const localMigrations = path.join(localSupabaseDir, "migrations");
   mkdirSync(localSupabaseDir, { recursive: true });
+  mkdirSync(localMigrations, { recursive: true });
   await startAppServer();
   const config = [
     'project_id = "northstar-local-auth-e2e"',
