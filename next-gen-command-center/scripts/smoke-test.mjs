@@ -17,7 +17,51 @@ const dateNormalizerMatch = clientScript.match(/function normalizeImportedDate\(
 assert.ok(dateNormalizerMatch, "date normalizer can be isolated for behavioral regression tests");
 const normalizeImportedDate = new Function(dateNormalizerMatch[0].replace(/\nfunction setSpreadsheetStatus$/, "") + "\nreturn normalizeImportedDate;")();
 
-const checks = [
+const zipFunctionsMatch = clientScript.match(/function zipCrc32\([\s\S]*?(?=async function exportCompleteBackup)/);
+assert.ok(zipFunctionsMatch, "ZIP backup helpers can be isolated for behavioral regression tests");
+const zipTools = new Function(zipFunctionsMatch[0] + "\nreturn { zipCrc32, makeNorthstarZip, readNorthstarZip };")();
+const encoder = new TextEncoder();
+const validZipBuffer = await zipTools.makeNorthstarZip([
+  { name: "northstar-backup.json", data: encoder.encode('{"tasks":[],"transactions":[]}') },
+  { name: "documents/doc-1.blob", data: new Uint8Array([1, 2, 3, 4]) },
+]).arrayBuffer();
+const validZipEntries = await zipTools.readNorthstarZip(validZipBuffer);
+const zipRoundTripPassed = validZipEntries.length === 2 && validZipEntries[0].name === "northstar-backup.json" && validZipEntries[1].data.length === 4;
+
+const duplicateZipBuffer = await zipTools.makeNorthstarZip([
+  { name: "northstar-backup.json", data: encoder.encode("{}") },
+  { name: "northstar-backup.json", data: encoder.encode('{"tasks":[]}') },
+]).arrayBuffer();
+let duplicateZipRejected = false;
+try { await zipTools.readNorthstarZip(duplicateZipBuffer); } catch (error) { duplicateZipRejected = /duplicate entry name/i.test(error.message); }
+
+const flaggedZipBuffer = await zipTools.makeNorthstarZip([
+  { name: "northstar-backup.json", data: encoder.encode("{}") },
+]).arrayBuffer();
+new DataView(flaggedZipBuffer).setUint16(6, 1, true);
+let flaggedZipRejected = false;
+try { await zipTools.readNorthstarZip(flaggedZipBuffer); } catch (error) { flaggedZipRejected = /unsupported flags/i.test(error.message); }
+
+const corruptZipBuffer = await zipTools.makeNorthstarZip([
+  { name: "northstar-backup.json", data: encoder.encode("{}") },
+]).arrayBuffer();
+new Uint8Array(corruptZipBuffer)[30 + "northstar-backup.json".length] ^= 1;
+let corruptZipRejected = false;
+try { await zipTools.readNorthstarZip(corruptZipBuffer); } catch (error) { corruptZipRejected = /integrity check/i.test(error.message); }
+
+const localOnlyZipBuffer = await zipTools.makeNorthstarZip([
+  { name: "northstar-backup.json", data: encoder.encode("{}") },
+]).arrayBuffer();
+const localOnlyZipEnd = 30 + "northstar-backup.json".length + 2;
+let missingDirectoryRejected = false;
+try { await zipTools.readNorthstarZip(localOnlyZipBuffer.slice(0, localOnlyZipEnd)); } catch (error) { missingDirectoryRejected = /directory is missing or malformed/i.test(error.message); }
+
+const checks = [  ["ZIP backup parser round-trips supported archives", zipRoundTripPassed],
+  ["ZIP backup restore rejects duplicate entry names", duplicateZipRejected],
+  ["ZIP backup restore rejects unsupported entry flags", flaggedZipRejected],
+  ["ZIP backup restore rejects corrupted entry bytes", corruptZipRejected],
+  ["ZIP backup restore rejects a missing central directory", missingDirectoryRejected],
+
   ["receivables exclude settled and non-income transactions", html.includes("t.type==='Income'&&t.payment==='Owed to me'&&!['Received','Paid','Completed'].includes(t.status)")],
   ["online job search stops if profile persistence fails", html.includes("const previousProfile=structuredClone(state.profile||{});state.profile=currentMatchingProfile();if(!save()){state.profile=previousProfile;renderAll();return}out.hidden=false;out.textContent='Searching current job listings…'")],
   ["AI analysis stops if profile persistence fails", html.includes("const previousProfile=structuredClone(state.profile||{});state.profile=currentMatchingProfile();if(!save()){state.profile=previousProfile;renderAll();return}out.hidden=false;out.textContent='Analysing…'")],
