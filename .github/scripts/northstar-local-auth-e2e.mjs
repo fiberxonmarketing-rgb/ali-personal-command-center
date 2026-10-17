@@ -398,7 +398,8 @@ async function run() {
   // syntax; never rewrite the repository migration or hosted database.
   const localBaseline = path.join(localMigrations, "20261017142918_northstar_workspaces_baseline_20261017.sql");
   const localBaselineSql = readFileSync(localBaseline, "utf8");
-  const dollarQuotedTrigger = "as $ begin new.updated_at := now(); return new; end; $;";
+  const dollarQuote = String.fromCharCode(36, 36);
+  const dollarQuotedTrigger = "as " + dollarQuote + " begin new.updated_at := now(); return new; end; " + dollarQuote + ";";
   assert.ok(localBaselineSql.includes(dollarQuotedTrigger), "Expected canonical baseline trigger body in local migration copy");
   writeFileSync(localBaseline, localBaselineSql.replace(
     dollarQuotedTrigger,
