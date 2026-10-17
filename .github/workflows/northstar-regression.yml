@@ -42,34 +42,42 @@ jobs:
           node-version: "22"
       - name: Run Northstar smoke tests
         run: node next-gen-command-center/scripts/smoke-test.mjs
-      - name: Run legacy OAuth safety tests when present
-        run: |
-          if [ -f next-gen-command-center/scripts/legacy-oauth-safety-test.mjs ]; then
-            node next-gen-command-center/scripts/legacy-oauth-safety-test.mjs
-          else
-            echo "Legacy OAuth safety test not present in this branch; skipping."
-          fi
-      - name: Run ClickUp command-center API safety tests when present
-        run: |
-          if [ -f scripts/command-center-api-test.mjs ]; then
-            node scripts/command-center-api-test.mjs
-          else
-            echo "ClickUp command-center API safety test not present in this branch; skipping."
-          fi
-      - name: Run Gemini API safety tests when present
-        run: |
-          if [ -f next-gen-command-center/scripts/gemini-api-safety-test.mjs ]; then
-            node next-gen-command-center/scripts/gemini-api-safety-test.mjs
-          else
-            echo "Gemini API safety test not present in this branch; skipping."
-          fi
-      - name: Run Operator API safety tests when present
-        run: |
-          if [ -f scripts/operator-api-safety-test.mjs ]; then
-            node scripts/operator-api-safety-test.mjs
-          else
-            echo "Operator API safety test not present in this branch; skipping."
-          fi
+      - name: Check out legacy OAuth safety-test lane
+        uses: actions/checkout@v4
+        with:
+          ref: test/legacy-oauth-safety
+          path: safety-tests/oauth
+          persist-credentials: false
+      - name: Run legacy OAuth safety tests
+        working-directory: safety-tests/oauth
+        run: node next-gen-command-center/scripts/legacy-oauth-safety-test.mjs
+      - name: Check out ClickUp API safety-test lane
+        uses: actions/checkout@v4
+        with:
+          ref: fix/northstar-clickup-error-safety
+          path: safety-tests/clickup
+          persist-credentials: false
+      - name: Run ClickUp command-center API safety tests
+        working-directory: safety-tests/clickup
+        run: node scripts/command-center-api-test.mjs
+      - name: Check out Gemini API safety-test lane
+        uses: actions/checkout@v4
+        with:
+          ref: fix/gemini-api-error-safety
+          path: safety-tests/gemini
+          persist-credentials: false
+      - name: Run Gemini API safety tests
+        working-directory: safety-tests/gemini
+        run: node next-gen-command-center/scripts/gemini-api-safety-test.mjs
+      - name: Check out Operator API safety-test lane
+        uses: actions/checkout@v4
+        with:
+          ref: fix/operator-api-error-safety
+          path: safety-tests/operator
+          persist-credentials: false
+      - name: Run Operator API safety tests
+        working-directory: safety-tests/operator
+        run: node scripts/operator-api-safety-test.mjs
       - name: Run cloud sync security and conflict checks
         run: node next-gen-command-center/scripts/cloud-sync-test.mjs
       - name: Check out tracker lane for focused access-control test
