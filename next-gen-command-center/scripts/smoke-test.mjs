@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const api = readFileSync(new URL("../api/gemini-analyze.js", import.meta.url), "utf8");
+const legacyGoogleAuth = readFileSync(new URL("../../api/google/auth.js", import.meta.url), "utf8");
+const legacyGoogleCallback = readFileSync(new URL("../../api/google/callback.js", import.meta.url), "utf8");
 const scriptStart = html.lastIndexOf("<script>");
 const scriptEnd = html.lastIndexOf("</script>");
 assert.ok(scriptStart >= 0 && scriptEnd > scriptStart, "main inline script exists");
@@ -23,6 +25,8 @@ const checks = [
   ["AI fenced JSON parser handles whitespace", api.includes('const cleaned = raw.replace(/^\x60\x60\x60(?:json)?\\s*/i, "")') && api.includes('.replace(/\\s*\x60\x60\x60$/')],
   ["AI output rejects malformed records", api.includes("Gemini returned malformed opportunity records")],
   ["API key is not embedded in frontend", !/AIza[0-9A-Za-z_-]{30,}/.test(html)],
+  ["legacy Google OAuth entrypoint is disabled", legacyGoogleAuth.includes("status(410)")],
+  ["legacy Google callback cannot exchange or display tokens", legacyGoogleCallback.includes("status(410)") && !legacyGoogleCallback.includes("oauth2.googleapis.com/token") && !legacyGoogleCallback.includes("refresh_token")],
 ];
 
 for (const [name, passed] of checks) {
