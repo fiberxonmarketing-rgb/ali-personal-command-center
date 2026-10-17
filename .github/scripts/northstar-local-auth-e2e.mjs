@@ -199,6 +199,7 @@ async function addTask(page, title) {
   await page.locator("#quickAdd").click();
   await page.locator('#quickMenu [data-quick="task"]').click();
   await page.locator('#modalFields [name="title"]').fill(title);
+  await page.locator('#modalFields [name="category"]').selectOption({ label: "Quick Win" });
   await page.locator('#modalFields [name="nextAction"]').fill("Disposable E2E-only next action");
   await page.locator('#recordForm button[type="submit"]').click();
   await page.waitForFunction(expectedTitle => {
@@ -296,6 +297,9 @@ async function readStorageObject(apiUrl, publishableKey, accessToken, objectPath
 }
 
 async function enableSync(page) {
+  if (!(await page.locator("#cloudEnableSync").isVisible())) {
+    await page.locator('[data-page="overview"]').click();
+  }
   await page.locator("#cloudEnableSync").click();
   await page.locator("#cloudInitialChoice").waitFor({ state: "visible", timeout: 10000 });
   await page.locator("#cloudUploadLocal").waitFor({ state: "visible", timeout: 15000 });
@@ -303,6 +307,8 @@ async function enableSync(page) {
 
 async function uploadFirstWorkspace(page, zipInfo) {
   assert.ok(zipInfo.filePath, "A complete ZIP backup was created before the first sync");
+  await page.locator('[data-page="overview"]').click();
+  await page.locator("#cloudInitialChoice").waitFor({ state: "visible", timeout: 10000 });
   await page.locator("#cloudBackupConfirmed").check();
   page.once("dialog", dialog => dialog.accept());
   await page.locator("#cloudUploadLocal").click();
@@ -470,6 +476,8 @@ async function run() {
   await restorePage.locator("#cloudDownloadRemote").waitFor({ state: "visible", timeout: 15000 });
   const emptyLocalZip = await exportZip(restorePage, "northstar-empty-browser-before-restore");
   assert.ok(!emptyLocalZip.listing.some(entry => /^documents\/.+\.blob$/.test(entry)), "Fresh browser ZIP initially has no document binary");
+  await restorePage.locator('[data-page="overview"]').click();
+  await restorePage.locator("#cloudInitialChoice").waitFor({ state: "visible", timeout: 10000 });
   await restorePage.locator("#cloudBackupConfirmed").check();
   restorePage.once("dialog", dialog => dialog.accept());
   await restorePage.locator("#cloudDownloadRemote").click();
