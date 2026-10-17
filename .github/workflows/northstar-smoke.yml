@@ -5,10 +5,12 @@ on:
     branches: [main]
     paths:
       - "next-gen-command-center/**"
+      - "api/google/**"
       - ".github/workflows/northstar-smoke.yml"
   pull_request:
     paths:
       - "next-gen-command-center/**"
+      - "api/google/**"
       - ".github/workflows/northstar-smoke.yml"
 
 permissions:
