@@ -12,6 +12,7 @@ on:
     branches: [main]
     paths:
       - "next-gen-command-center/**"
+      - "supabase/migrations/**"
       - "api/**"
       - ".github/workflows/northstar-regression.yml"
   workflow_dispatch:
