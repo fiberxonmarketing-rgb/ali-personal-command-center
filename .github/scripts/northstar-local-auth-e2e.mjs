@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
@@ -340,6 +340,7 @@ async function run() {
   localRoot = mkdtempSync(path.join(os.tmpdir(), "northstar-local-e2e-"));
   const localSupabaseDir = path.join(localRoot, "supabase");
   const localMigrations = path.join(localSupabaseDir, "migrations");
+  mkdirSync(localSupabaseDir, { recursive: true });
   const config = [
     'project_id = "northstar-local-auth-e2e"',
     "",
