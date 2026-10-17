@@ -9,9 +9,11 @@ import { chromium } from "playwright";
 const ROOT = process.cwd();
 const APP_FILE = path.join(ROOT, "next-gen-command-center", "index.html");
 const MIGRATIONS = path.join(ROOT, "supabase", "migrations");
-const APP_ORIGIN = "http://127.0.0.1:4173";
-const MAILPIT_ORIGIN = "http://127.0.0.1:54324";
-const PORT = 4173;
+let APP_ORIGIN = "";
+let MAILPIT_ORIGIN = "";
+let LOCAL_API_ORIGIN = "";
+let PORT = 0;
+let appHtml = null;
 const RUN_ID = Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
 const PASSWORD_A = "Northstar-E2E-A-" + RUN_ID + "!";
 const PASSWORD_B = "Northstar-E2E-B-" + RUN_ID + "!";
@@ -68,7 +70,7 @@ function getEnvOutput(output) {
   return result;
 }
 
-async function startAppServer(html) {
+async function startAppServer() {
   server = http.createServer((request, response) => {
     if (request.method !== "GET" && request.method !== "HEAD") {
       response.writeHead(405);
@@ -80,17 +82,42 @@ async function startAppServer(html) {
       response.end();
       return;
     }
+    if (!appHtml) {
+      response.writeHead(503, { "Cache-Control": "no-store" });
+      response.end();
+      return;
+    }
     response.writeHead(200, {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff"
     });
-    response.end(request.method === "HEAD" ? "" : html);
+    response.end(request.method === "HEAD" ? "" : appHtml);
   });
   await new Promise((resolve, reject) => {
     server.once("error", reject);
-    server.listen(PORT, "127.0.0.1", resolve);
+    server.listen(0, "127.0.0.1", resolve);
   });
+  const address = server.address();
+  assert.ok(address && typeof address === "object", "The disposable app server received a local ephemeral port");
+  PORT = address.port;
+  APP_ORIGIN = "http://127.0.0.1:" + PORT;
+}
+
+function findLocalEndpointUrl(endpoints, pattern) {
+  function visit(node, prefix = "") {
+    if (!node || typeof node !== "object") return "";
+    for (const [key, value] of Object.entries(node)) {
+      const label = prefix ? prefix + "." + key : key;
+      if (value && typeof value === "object") {
+        if (pattern.test(label) && typeof value.url === "string") return value.url;
+        const nested = visit(value, label);
+        if (nested) return nested;
+      }
+    }
+    return "";
+  }
+  return visit(endpoints);
 }
 
 async function waitFor(condition, description, timeoutMs = 45000) {
@@ -153,7 +180,7 @@ async function waitForConfirmationUrl(email) {
   const confirmation = candidates.map(value => decodeHtml(value).replace(/[.,;]+$/, "")).find(value => {
     try {
       const url = new URL(value);
-      return url.hostname === "127.0.0.1" && url.port === "54321" && url.pathname === "/auth/v1/verify";
+      return url.origin === LOCAL_API_ORIGIN && url.pathname === "/auth/v1/verify";
     } catch {
       return false;
     }
@@ -355,19 +382,20 @@ async function run() {
   const localSupabaseDir = path.join(localRoot, "supabase");
   const localMigrations = path.join(localSupabaseDir, "migrations");
   mkdirSync(localSupabaseDir, { recursive: true });
+  await startAppServer();
   const config = [
     'project_id = "northstar-local-auth-e2e"',
     "",
+    "[experimental]",
+    "stack = true",
+    "",
     "[api]",
     "enabled = true",
-    "port = 54321",
     'schemas = ["public", "graphql_public"]',
     'extra_search_path = ["public", "extensions"]',
     "max_rows = 1000",
     "",
     "[db]",
-    "port = 54322",
-    "shadow_port = 54320",
     "major_version = 17",
     "",
     "[studio]",
@@ -403,16 +431,25 @@ async function run() {
     "as 'begin new.updated_at := now(); return new; end;';"
   ));
 
-  console.log("Starting a fully local Supabase stack with email confirmations enabled...");
-  command("supabase", ["start"], localRoot);
+  console.log("Starting an isolated local Supabase stack with dynamically allocated ports and email confirmations enabled...");
+  // Mark cleanup active before startup so even a partial Docker start is stopped.
   localStackStarted = true;
-  const vars = getEnvOutput(command("supabase", ["status", "-o", "env"], localRoot));
-  const apiUrl = vars.API_URL || "";
+  command("supabase", ["start"], localRoot);
+  const status = JSON.parse(command("supabase", ["status", "--output-format", "json"], localRoot));
+  const vars = status.env || {};
+  const endpoints = status.endpoints || {};
+  const apiUrl = vars.API_URL || findLocalEndpointUrl(endpoints, /(^|\\.)api\\.rest$|(^|\\.)rest$/i);
   const publishableKey = vars.PUBLISHABLE_KEY || vars.ANON_KEY || "";
-  assert.equal(new URL(apiUrl).hostname, "127.0.0.1", "Auth/API URL must be the isolated local Supabase stack");
-  assert.ok(apiUrl.endsWith(":54321"), "Expected the isolated local Supabase API port");
+  const mailpitUrl = vars.MAILPIT_URL || vars.INBUCKET_URL || vars.INBUCKET_WEB_URL ||
+    findLocalEndpointUrl(endpoints, /mailpit|inbucket|local_smtp/i);
+  assert.ok(apiUrl, "Supabase status exposes a local API URL");
   assert.ok(publishableKey, "Local Supabase exposes a publishable/anon key");
+  assert.ok(mailpitUrl, "Supabase status exposes the local Mailpit URL");
+  assert.equal(new URL(apiUrl).hostname, "127.0.0.1", "Auth/API URL must be the isolated local Supabase stack");
+  assert.equal(new URL(mailpitUrl).hostname, "127.0.0.1", "Confirmation mail must go to the local Mailpit service");
   assert.ok(!/service_role|secret/i.test(publishableKey), "Only a public key is passed into the browser");
+  LOCAL_API_ORIGIN = new URL(apiUrl).origin;
+  MAILPIT_ORIGIN = new URL(mailpitUrl).origin;
   console.log("PASS - isolated local Supabase started; migrations applied; confirmation emails are captured by local Mailpit");
 
   let html = readFileSync(APP_FILE, "utf8");
@@ -421,7 +458,7 @@ async function run() {
   assert.ok(oldUrl.test(html) && oldKey.test(html), "Expected public Supabase browser config constants exist");
   html = html.replace(oldUrl, "const NORTHSTAR_SUPABASE_URL='" + apiUrl + "';");
   html = html.replace(oldKey, "const NORTHSTAR_SUPABASE_PUBLISHABLE_KEY='" + publishableKey + "';");
-  await startAppServer(html);
+  appHtml = html;
   browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
   browser.on("disconnected", () => {});
 
