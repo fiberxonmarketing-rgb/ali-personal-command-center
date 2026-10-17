@@ -22,7 +22,7 @@ const checks = [
   ["delete does not report success when storage save fails", html.includes("if(save())toast('Record deleted');else{state=previousState;renderAll()}")],
   ["spreadsheet import reports failure and rolls back when storage save fails", html.includes("Import was not saved. Your existing records were restored in memory")],
   ["settled receivable is cleared before Expense status normalization", html.includes("const receivableMarkedReceived=d.payment==='Owed to me'&&d.status==='Received';if(receivableMarkedReceived)d.payment='Completed';")],
-  ["outstanding receivables count only income transactions", html.includes("function owed(){return state.transactions.reduce((s,t)=>s+(t.type==='Income'&&t.payment==='Owed to me'&&t.status!=='Received'?+t.amount:0),0)}")],
+  ["outstanding receivables count only income transactions", html.includes("function owed(){return state.transactions.reduce((s,t)=>s+(t.type==='Income'&&t.payment==='Owed to me'&&!['Received','Paid','Completed'].includes(t.status)?+t.amount:0),0)}")],
   ["task checkbox reverts visually and in memory when save fails", html.includes("const oldDone=t.done;t.done=check.checked;if(!save()){t.done=oldDone;check.checked=oldDone;renderAll()}")],
   ["weekly review reports success only after save", html.includes("if(!save()){if(hadReview)state.reviews[key]=previousReview;else delete state.reviews[key];renderAll();return}toast('Weekly review saved')")],
   ["document deletion saves metadata before deleting the stored file", html.includes("if(!save()){state=previousState;renderAll();return}await removeDocumentBlob(d.id);toast('Document deleted')")],
