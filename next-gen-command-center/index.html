@@ -86,7 +86,7 @@ function scholarshipChecklist(x){const required=String(x.requiredDocuments||'').
 function statusTag(s){let cls=/paid|received|completed|offer|verified|done/i.test(s)?'green':/pending|expected|follow|interview|researching|unverified/i.test(s)?'yellow':/rejected|overdue|expense/i.test(s)?'red':'';return '<span class="tag '+cls+'">'+esc(s||'—')+'</span>'}
 function navigate(page){activePage=page;document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+page));document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));document.getElementById('crumb').textContent=({overview:'Overview',today:'Today & Priorities',money:'Money Control',career:'Career Pipeline',scholarships:'Scholarships',library:'Document Library',learning:'Learning & Courses',projects:'Projects',review:'Weekly Review',data:'Import / Export'})[page]||page;document.getElementById('sidebar').classList.remove('open');renderAll()}
 function safeCash(){return state.transactions.reduce((sum,t)=>sum+(t.type==='Income'&&t.status==='Received'?+t.amount:0)-(t.type==='Expense'&&t.status==='Paid'?+t.amount:0),0)}
-function owed(){return state.transactions.reduce((s,t)=>s+(t.payment==='Owed to me'&&t.status!=='Received'?+t.amount:0),0)}
+function owed(){return state.transactions.reduce((s,t)=>s+(t.type==='Income'&&t.payment==='Owed to me'&&t.status!=='Received'?+t.amount:0),0)}
 function expected(){return state.transactions.reduce((s,t)=>s+(t.type==='Income'&&t.status==='Expected'?+t.amount:0),0)}
 function paidExpenses(){return state.transactions.reduce((s,t)=>s+(t.type==='Expense'&&t.status==='Paid'?+t.amount:0),0)}
 function majorTasks(){return state.tasks.filter(t=>t.category==='Major Priority')}
