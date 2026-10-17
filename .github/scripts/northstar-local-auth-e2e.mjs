@@ -391,6 +391,20 @@ async function run() {
   writeFileSync(path.join(localSupabaseDir, "config.toml"), config);
   cpSync(MIGRATIONS, localMigrations, { recursive: true });
 
+  // Supabase CLI's local migration parser currently fails on this trigger
+  // function's empty-dollar-quoted body, although PostgreSQL accepts it and
+  // the already-applied hosted function was verified read-only. Adapt only
+  // the disposable local test copy to standard single-quoted PL/pgSQL body
+  // syntax; never rewrite the repository migration or hosted database.
+  const localBaseline = path.join(localMigrations, "20261017142918_northstar_workspaces_baseline_20261017.sql");
+  const localBaselineSql = readFileSync(localBaseline, "utf8");
+  const dollarQuotedTrigger = "as $ begin new.updated_at := now(); return new; end; $;";
+  assert.ok(localBaselineSql.includes(dollarQuotedTrigger), "Expected canonical baseline trigger body in local migration copy");
+  writeFileSync(localBaseline, localBaselineSql.replace(
+    dollarQuotedTrigger,
+    "as 'begin new.updated_at := now(); return new; end;';"
+  ));
+
   console.log("Starting a fully local Supabase stack with email confirmations enabled...");
   command("supabase", ["start"], localRoot);
   localStackStarted = true;
