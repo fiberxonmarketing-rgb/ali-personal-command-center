@@ -115,7 +115,7 @@ export default async function handler(req,res){
   res.setHeader("Cache-Control","private, no-store, max-age=0");
 
   // Fail closed unless a server-side caller token is explicitly configured.
-  // The token must be supplied by a trusted server-side caller, never browser code.
+  // Reuse the existing Command Center access key contract; do not add a tracker-only browser secret.
   const expectedToken=process.env.COMMAND_CENTER_ACCESS_KEY;
   if(!expectedToken){
     return res.status(503).json({ok:false,error:"Tracker access is not configured."});
