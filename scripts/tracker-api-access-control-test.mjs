@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 const source = await readFile(new URL("../api/tracker.js", import.meta.url), "utf8");
+const dashboardSource = await readFile(new URL("../index.html", import.meta.url), "utf8");
 const { default: handler } = await import(
   `data:text/javascript;charset=utf-8,${encodeURIComponent(source)}`
 );
@@ -54,7 +55,7 @@ test("tracker API access-control regression tests", async (t) => {
       assert.equal(res.headers["cache-control"], "private, no-store, max-age=0");
     });
 
-    await t.test("missing and invalid bearer tokens are rejected before network calls", async () => {
+    await t.test("missing and invalid keys are rejected before network calls", async () => {
       process.env.COMMAND_CENTER_ACCESS_KEY = "expected-test-token";
       for (const headers of [{}, { "x-command-center-key": "wrong-token" }]) {
         fetchCalls = 0;
@@ -68,7 +69,7 @@ test("tracker API access-control regression tests", async (t) => {
       }
     });
 
-    await t.test("authorized bearer token may proceed to Google OAuth and Sheets", async () => {
+    await t.test("authorized key may proceed to mocked Google OAuth and Sheets", async () => {
       process.env.COMMAND_CENTER_ACCESS_KEY = "expected-test-token";
       fetchCalls = 0;
       globalThis.fetch = async (url) => {
@@ -101,6 +102,12 @@ test("tracker API access-control regression tests", async (t) => {
       assert.equal(res.statusCode, 405);
       assert.equal(res.headers.allow, "GET");
       assert.equal(fetchCalls, 0);
+    });
+
+    await t.test("root dashboard uses the existing access-key header and explains missing-key state", async () => {
+      assert.match(dashboardSource, /localStorage\\.getItem\\(ACCESS\\)/);
+      assert.match(dashboardSource, /fetch\\("\/api\/tracker",\\{headers:\\{\\"X-Command-Center-Key\\":key\\}/);
+      assert.match(dashboardSource, /Connect with your Command Center access key to load the private tracker\\./);
     });
   } finally {
     globalThis.fetch = originalFetch;
