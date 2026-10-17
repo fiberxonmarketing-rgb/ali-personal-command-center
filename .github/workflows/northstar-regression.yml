@@ -53,6 +53,3 @@ jobs:
       - name: Run tracker API access-control test
         working-directory: tracker-test
         run: node scripts/tracker-api-access-control-test.mjs
-      - name: Temporary failure-propagation probe
-        if: always()
-        run: node -e "process.exit(1)"
