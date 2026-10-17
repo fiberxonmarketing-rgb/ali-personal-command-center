@@ -10,7 +10,7 @@ create table if not exists public.northstar_workspaces (
 );
 create or replace function public.set_northstar_workspace_updated_at()
 returns trigger language plpgsql set search_path = ''
-as $ begin new.updated_at := now(); return new; end; $;
+as $$ begin new.updated_at := now(); return new; end; $$;
 revoke all on function public.set_northstar_workspace_updated_at() from public, anon, authenticated;
 drop trigger if exists northstar_workspaces_set_updated_at on public.northstar_workspaces;
 create trigger northstar_workspaces_set_updated_at before update on public.northstar_workspaces for each row execute function public.set_northstar_workspace_updated_at();
