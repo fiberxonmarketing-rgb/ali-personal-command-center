@@ -105,9 +105,9 @@ test("tracker API access-control regression tests", async (t) => {
     });
 
     await t.test("root dashboard uses the existing access-key header and explains missing-key state", async () => {
-      assert.match(dashboardSource, /localStorage\\.getItem\\(ACCESS\\)/);
-      assert.match(dashboardSource, /fetch\\("\/api\/tracker",\\{headers:\\{\\"X-Command-Center-Key\\":key\\}/);
-      assert.match(dashboardSource, /Connect with your Command Center access key to load the private tracker\\./);
+      assert.match(dashboardSource, /localStorage\.getItem\(ACCESS\)/);
+      assert.match(dashboardSource, /fetch\("\/api\/tracker",\{headers:\{"X-Command-Center-Key":key\}/);
+      assert.match(dashboardSource, /Connect with your Command Center access key to load the private tracker\./);
     });
   } finally {
     globalThis.fetch = originalFetch;
