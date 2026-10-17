@@ -18,6 +18,7 @@ const checks = [
   ["imported records receive safe unique IDs", html.includes("function sanitizeImportedRecords") && html.includes("sanitizeImportedRecords(merged[k])")],
   ["bulk BCC email workflow is absent", !html.includes("bccHref") && !html.includes("Bcc application draft")],
   ["individual email drafts are present", html.includes("Individual CV email drafts") && html.includes("Open individual draft")],
+  ["scholarship application follow-ups and document checklist exist", html.includes("followupsDue") && html.includes("submissionDate") && html.includes("requiredDocuments") && html.includes("scholarshipChecklist")],
   ["restore confirms destructive replacement", html.includes("Replace the current workspace with this backup?")],
   ["complete ZIP backup and CRC checks exist", html.includes("Download COMPLETE backup (.zip)") && html.includes("zipCrc32")],
   ["AI API disables response caching", api.includes('res.setHeader("Cache-Control", "no-store")')],
