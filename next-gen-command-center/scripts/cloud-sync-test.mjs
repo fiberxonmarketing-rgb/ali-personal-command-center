@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const migrations = [
-  readFileSync(new URL("../../../supabase/migrations/20261017142918_northstar_workspaces_baseline_20261017.sql", import.meta.url), "utf8"),
-  readFileSync(new URL("../../../supabase/migrations/20261017143005_northstar_workspace_cloud_sync.sql", import.meta.url), "utf8"),
+  readFileSync(new URL("../../supabase/migrations/20261017142918_northstar_workspaces_baseline_20261017.sql", import.meta.url), "utf8"),
+  readFileSync(new URL("../../supabase/migrations/20261017143005_northstar_workspace_cloud_sync.sql", import.meta.url), "utf8"),
 ].join("\n");
 const scriptStart = html.lastIndexOf("<script>");
 const scriptEnd = html.lastIndexOf("</script>");
