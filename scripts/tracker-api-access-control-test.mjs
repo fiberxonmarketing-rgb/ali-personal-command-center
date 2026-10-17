@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 const source = await readFile(new URL("../api/tracker.js", import.meta.url), "utf8");
-const dashboardSource = await readFile(new URL("../index.html", import.meta.url), "utf8");
+const dashboard = await readFile(new URL("../index.html", import.meta.url), "utf8");
 const { default: handler } = await import(
   `data:text/javascript;charset=utf-8,${encodeURIComponent(source)}`
 );
@@ -62,14 +62,23 @@ test("tracker remains disabled until verified session authorization exists", asy
       assert.equal(res.headers.allow, "GET");
       assert.equal(fetchCalls, 0);
     });
-
-    await t.test("root dashboard disables the tracker caller and explains why", async () => {
-      const refreshTracker = dashboardSource.match(/async function refreshTracker\(\)\{([\s\S]*?)\n\}/);
-      assert.ok(refreshTracker, "root dashboard must define refreshTracker");
-      assert.match(refreshTracker[1], /temporarily disabled until verified user-session authorization is available/);
-      assert.doesNotMatch(refreshTracker[1], /fetch\(["']\/api\/tracker["']/);
-    });
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test("dashboard does not call the disabled tracker endpoint and explains the disabled state", () => {
+  const start = dashboard.indexOf("async function refreshTracker(){");
+  const end = dashboard.indexOf("\nfunction renderHome()", start);
+  assert.notEqual(start, -1, "refreshTracker function must exist");
+  assert.notEqual(end, -1, "refreshTracker function boundary must exist");
+  const refreshTracker = dashboard.slice(start, end);
+
+  assert.doesNotMatch(refreshTracker, /fetch\s*\(/, "disabled dashboard must not request /api/tracker");
+  assert.match(
+    refreshTracker,
+    /Private tracker temporarily disabled until verified user-session authorization is available\./,
+    "dashboard must explain why tracker data is unavailable",
+  );
+  assert.match(refreshTracker, /renderTrackerSnapshot\(\)/);
 });
