@@ -28,6 +28,8 @@ const checks = [
   ["document deletion saves metadata before deleting the stored file", html.includes("if(!save()){state=previousState;renderAll();return}await removeDocumentBlob(d.id);toast('Document deleted')")],
   ["scholarship document links do not report success when save fails", html.includes("if(!save()){sh.attachedDocumentIds=previousIds;renderAll();return}closeDocumentPicker();toast('Scholarship documents linked')")],
   ["external URL guard is used for career links", html.includes("function safeExternalHttpUrl") && html.includes("safeExternalHttpUrl(j.applyUrl)")],
+  ["manual money transactions reject zero, negative, and non-finite amounts", html.includes("formType==='transaction'&&(!Number.isFinite(Number(d.amount))||Number(d.amount)<=0)") && html.includes("Enter an amount greater than zero.")],
+  ["manual career and scholarship links reject non-HTTP(S) URLs", html.includes("formType==='job'&&d.applyUrl&&!safeExternalHttpUrl(d.applyUrl)") && html.includes("formType==='scholarship'&&d.url&&!safeExternalHttpUrl(d.url)")],
   ["imported records receive safe unique IDs", html.includes("function sanitizeImportedRecords") && html.includes("sanitizeImportedRecords(merged[k])")],
   ["bulk BCC email workflow is absent", !html.includes("bccHref") && !html.includes("Bcc application draft")],
   ["individual email drafts are present", html.includes("Individual CV email drafts") && html.includes("Open individual draft")],
