@@ -20,7 +20,7 @@ const checks = [
   ["complete ZIP backup and CRC checks exist", html.includes("Download COMPLETE backup (.zip)") && html.includes("zipCrc32")],
   ["AI API disables response caching", api.includes('res.setHeader("Cache-Control", "no-store")')],
   ["AI API prefers trusted real IP header", api.includes('req.headers["x-real-ip"] || req.socket?.remoteAddress')],
-  ["AI fenced JSON parser handles whitespace", api.includes('raw.replace(/^\x60\x60\x60(?:json)?\\s*/i, "").replace(/\\s*\x60\x60\x60$/')],
+  ["AI fenced JSON parser handles whitespace", api.includes('const cleaned = raw.replace(/^\x60\x60\x60(?:json)?\\s*/i, "")') && api.includes('.replace(/\\s*\x60\x60\x60$/')],
   ["AI output rejects malformed records", api.includes("Gemini returned malformed opportunity records")],
   ["API key is not embedded in frontend", !/AIza[0-9A-Za-z_-]{30,}/.test(html)],
 ];
