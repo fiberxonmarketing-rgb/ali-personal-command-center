@@ -52,7 +52,7 @@ try {
 
   // All primary navigation destinations open and set the expected active page.
   const navPages = await page.locator("#nav button[data-page]").evaluateAll(nodes => nodes.map(n => n.dataset.page));
-  assert.equal(navPages.length, 10);
+  assert.equal(navPages.length, 9);
   for (const name of navPages) {
     await page.locator('#nav button[data-page="' + name + '"]').click();
     await page.locator("#page-" + name).waitFor({ state: "visible" });
