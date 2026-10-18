@@ -297,7 +297,7 @@ async function runOpportunityAnalysis(action){
  try{
   const response=await fetch('/api/opportunities',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,mode,text,query,profile:currentMatchingProfile()})});
   const data=await response.json().catch(()=>({}));
-  if(!response.ok||!data.ok)throw new Error(data.error||('Request failed ('+response.status+').'));
+  if(!response.ok||!data.ok){const err=new Error(data.error||('Request failed ('+response.status+').'));err.status=response.status;throw err}
   if(!Array.isArray(data.opportunities))throw new Error('Gemini returned an unexpected result format.');
   const filtered=data.opportunities.filter(x=>{const t=String(x.opportunity_type||'').toLowerCase();if(mode==='job')return /job|internship/.test(t);if(mode==='scholarship')return /undergraduate|bachelor|scholarship|admission/.test(t)&&!/master|phd|doctorate/.test(t);return true});
   if(!filtered.length){out.hidden=false;out.innerHTML='<p>No matching opportunities were returned. Try adding more advert details or broadening the search.</p>';return}
@@ -305,7 +305,7 @@ async function runOpportunityAnalysis(action){
   const sourceHtml=(data.sources||[]).filter(x=>x.url).map(x=>'<li><a target="_blank" rel="noopener noreferrer" href="'+esc(safeExternalHttpUrl(x.url)||'#')+'">'+esc(x.title||x.url)+'</a></li>').join('');
   const sourcePanel=sourceHtml?'<details style="margin-top:10px"><summary>Web search sources ('+(data.sources||[]).filter(x=>x.url).length+')</summary><ul>'+sourceHtml+'</ul></details>':'';
   out.insertAdjacentHTML('beforeend','<p class="muted" style="font-size:11px">Analysed with '+esc(data.model||'Gemini')+' · '+esc(data.searchedAt||'')+(action==='search'?' · web-grounded search requested':'')+'. Check original listings and deadlines before applying.</p>'+sourcePanel);
- }catch(e){out.hidden=false;out.innerHTML='<div class="notice"><b>Opportunity analysis could not complete.</b><p>'+esc(e.message||'Unknown error')+'</p><p>Confirm GEMINI_API_KEY is configured as a server-side Vercel environment variable and redeploy after adding it. The key must never be placed in this page.</p></div>'}
+ }catch(e){out.hidden=false;out.innerHTML='<div class="notice"><b>Opportunity analysis could not complete.</b><p>'+esc(e.message||'Unknown error')+'</p>'+(e.status?'<p>HTTP status: '+esc(e.status)+'</p>':'')+'<p>Check the secure server-side Gemini configuration and retry. Never place the API key in this page.</p></div>'}
  finally{buttons.forEach(b=>{if(b){b.disabled=false;b.textContent=b.dataset.originalText||b.textContent;delete b.dataset.originalText}})}
 }
 document.getElementById('analyzeOpportunity').addEventListener('click',()=>runOpportunityAnalysis('analyze'));
