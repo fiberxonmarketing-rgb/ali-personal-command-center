@@ -56,7 +56,12 @@ const localOnlyZipEnd = 30 + "northstar-backup.json".length + 2;
 let missingDirectoryRejected = false;
 try { await zipTools.readNorthstarZip(localOnlyZipBuffer.slice(0, localOnlyZipEnd)); } catch (error) { missingDirectoryRejected = /directory is missing or malformed/i.test(error.message); }
 
-const checks = [  ["ZIP backup parser round-trips supported archives", zipRoundTripPassed],
+const checks = [  ["refreshed system audit entry point is present", html.includes('id="runAuditTop"') && html.includes('id="appAuditPanel"') && html.includes("async function runNorthstarAudit()")],
+  ["system audit covers navigation, core controls, storage, and AI checks", html.includes("Workspace navigation") && html.includes("Core controls") && html.includes("Browser storage") && html.includes("Gemini grounded web search")],
+  ["audit result rendering escapes all dynamic diagnostic content", html.includes("esc(x.name)") && html.includes("esc(x.detail)")],
+  ["self-test search route is accepted by the AI API router", (await readFileSync(new URL("../api/opportunities.js", import.meta.url), "utf8")).includes("selfTest=(?:1|search)")],
+  ["visual refresh includes responsive and reduced-motion rules", html.includes("Northstar 2.0 — visual system refresh") && html.includes("@media(max-width:720px)") && html.includes("prefers-reduced-motion:reduce")],
+  ["ZIP backup parser round-trips supported archives", zipRoundTripPassed],
   ["ZIP backup restore rejects duplicate entry names", duplicateZipRejected],
   ["ZIP backup restore rejects unsupported entry flags", flaggedZipRejected],
   ["ZIP backup restore rejects corrupted entry bytes", corruptZipRejected],
