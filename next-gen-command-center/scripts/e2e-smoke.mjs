@@ -86,7 +86,7 @@ try {
   await page.locator('#modalFields [name="company"]').fill("Example Employer");
   await page.locator('#modalFields [name="email"]').fill("careers@example.com");
   await page.locator('#recordForm button[type="submit"]').click();
-  await page.locator("#modalBack:not(.open)").waitFor();
+  await page.locator("#modalBack").waitFor({ state: "hidden" });
   assert.match(await page.locator("#jobRows").innerText(), /E2E Support Role/);
 
   // Email contacts produce one-recipient mailto drafts, never a bulk BCC list.
