@@ -246,7 +246,7 @@ document.getElementById('downloadStorageRecovery').addEventListener('click',expo
 if(storageLoadError){const recovery=document.getElementById('storageRecovery');recovery.hidden=false;document.getElementById('storageRecoveryDetail').textContent='Northstar could not safely read the saved browser workspace data. Saving is blocked to protect the original data. '+(storageLoadError.message||'Unknown storage error')+(rawStorageSnapshot===null?' No raw copy was available to export; do not clear browser data.':' Download a raw recovery copy before attempting recovery.');document.getElementById('downloadStorageRecovery').disabled=rawStorageSnapshot===null}
 
 0
-function renderPastedOpportunityTable(records){
+0function renderPastedOpportunityTable(records){
  const out=document.getElementById('aiOpportunityOutput');window.pastedOpportunityRecords=records;
  out.innerHTML='<div class="sectionhead"><div><h2>'+records.length+' pasted opportunities screened</h2><p>Profile used: Intermediate / Pre-Medical 45%; BBIT Semester 1; Karachi; office automation, customer support and digital marketing. This is a preliminary screen, not an employer eligibility guarantee.</p></div></div>'+
  '<div class="import-preview"><table><thead><tr><th>Add</th><th>Role</th><th>Company</th><th>Contact</th><th>Apply URL</th><th>Eligibility screen</th><th>Reason / next step</th></tr></thead><tbody>'+
