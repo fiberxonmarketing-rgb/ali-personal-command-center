@@ -301,6 +301,12 @@ async function runOpportunityAnalysis(action){
  const query=document.getElementById('jobSearchQuery').value.trim();
  if(action==='analyze'&&!text){toast('Paste one or more adverts or a table first.');document.getElementById('opportunityText').focus();return}
  if(action==='search'&&!query){toast('Enter a search query first.');return}
+ // Persist the profile being analysed so results and future audits use the same candidate context.
+ const previousProfile=structuredClone(state.profile||{});
+ state.profile=currentMatchingProfile();
+ if(!save()){state.profile=previousProfile;renderAll();return}
+ out.hidden=false;
+ out.textContent=action==='search'?'Searching current job listings…':'Analysing…';
  const buttons=['analyzeOpportunity','searchJobsOnline','parseOpportunityTable'].map(id=>document.getElementById(id));
  buttons.forEach(b=>{if(b){b.disabled=true;b.dataset.originalText=b.textContent;b.textContent='Working…'}});
  out.hidden=false;out.innerHTML='<p class="muted">Contacting the secure Gemini endpoint'+(action==='search'?' with web search':'')+'…</p>';
