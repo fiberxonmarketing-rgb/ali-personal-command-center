@@ -1,6 +1,21 @@
 export const config = { runtime: "nodejs" };
 
 const MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+const RATE_LIMIT = 12;
+const RATE_WINDOW_MS = 60_000;
+const rateBuckets = new Map();
+function allowRequest(key) {
+  const now = Date.now();
+  const bucket = rateBuckets.get(key);
+  if (!bucket || now - bucket.startedAt >= RATE_WINDOW_MS) {
+    rateBuckets.set(key, { startedAt: now, count: 1 });
+    if (rateBuckets.size > 1000) for (const [k, v] of rateBuckets) if (now - v.startedAt >= RATE_WINDOW_MS) rateBuckets.delete(k);
+    return true;
+  }
+  if (bucket.count >= RATE_LIMIT) return false;
+  bucket.count += 1;
+  return true;
+}
 const MAX_TEXT = 30000;
 
 function clean(v, max = 3000) { return String(v ?? "").trim().slice(0, max); }
@@ -42,6 +57,31 @@ Task: analyse the following pasted adverts or tabular data. Extract one record p
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store, max-age=0");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  if (req.method === "GET") {
+    if (!process.env.GEMINI_API_KEY) return res.status(503).json({ ok: false, service: "Northstar Opportunity Analyst", geminiConfigured: false, error: "GEMINI_API_KEY is missing from this deployment." });
+    if (!String(req.url || "").includes("selfTest=1")) return res.status(200).json({ ok: true, service: "Northstar Opportunity Analyst", geminiConfigured: true, model: MODEL, diagnostic: "API key is present; append ?selfTest=1 to test Gemini connectivity." });
+    const clientKey = String(req.headers["x-real-ip"] || req.socket?.remoteAddress || req.headers["x-forwarded-for"] || "unknown").split(",")[0].trim().slice(0, 100);
+    if (!allowRequest("selftest:" + clientKey)) return res.status(429).json({ ok: false, error: "Diagnostic rate limit reached. Wait a minute and retry." });
+    try {
+      const check = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(MODEL) + ":generateContent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY },
+        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: "Reply with exactly OK." }] }], generationConfig: { temperature: 0 } }),
+        signal: AbortSignal.timeout(20000)
+      });
+      const result = await check.json().catch(() => ({}));
+      if (!check.ok) {
+        console.error("Gemini self-test failed", check.status, result?.error?.status || result?.error?.message || "unknown");
+        return res.status(502).json({ ok: false, geminiConfigured: true, model: MODEL, error: check.status === 401 || check.status === 403 ? "Gemini rejected the API key or its permissions." : check.status === 429 ? "Gemini quota or rate limit reached." : "Gemini API returned an error; check model access and server logs." });
+      }
+      const answer = (result?.candidates?.[0]?.content?.parts || []).map(p => p.text || "").join("");
+      return res.status(200).json({ ok: Boolean(answer), geminiConfigured: true, model: MODEL, geminiResponded: Boolean(answer), diagnostic: answer ? "Gemini API request succeeded." : "Gemini returned no text." });
+    } catch (error) {
+      console.error("Gemini self-test network failure", error?.message || error);
+      return res.status(502).json({ ok: false, geminiConfigured: true, model: MODEL, error: error?.name === "TimeoutError" ? "Gemini diagnostic timed out." : "Could not reach Gemini from the server." });
+    }
+  }
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
     return res.status(405).json({ ok: false, error: "POST only" });
