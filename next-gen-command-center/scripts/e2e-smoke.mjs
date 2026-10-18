@@ -60,6 +60,7 @@ try {
   }
 
   // Quick add -> task create -> save -> persisted render.
+  await page.locator('#nav button[data-page="today"]').click();
   await page.locator("#quickAdd").click();
   assert.equal(await page.locator("#quickMenu").evaluate(el => el.classList.contains("open")), true);
   await page.locator('#quickMenu [data-quick="task"]').click();
@@ -107,7 +108,7 @@ try {
   const exportPromise = page.waitForEvent("download");
   await page.locator("#exportTop").click();
   const download = await exportPromise;
-  assert.match(download.suggestedFilename(), /northstar/i);
+  assert.match(download.suggestedFilename(), /northstar.*json/i);
 
   // The in-app audit runs local checks and both mocked AI diagnostics.
   await page.locator("#runAuditTop").click();
