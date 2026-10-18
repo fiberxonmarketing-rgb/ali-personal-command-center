@@ -102,7 +102,7 @@ try {
   assert.equal(await page.locator("#aiOpportunityOutput [data-paste-job]").count(), 1);
   // Mixed-mode tab-separated job tables also parse without the Gemini endpoint.
   await page.locator("#opportunityType").selectOption("mixed");
-  await page.locator("#opportunityText").fill("Job Title\\tCompany\\tEmail\\tApplication URL\\nData Entry Assistant\\tExample Employer\\tjobs@example.com\\thttps://example.com/apply");
+  await page.locator("#opportunityText").fill("Job Title\tCompany\tEmail\tApplication URL\nData Entry Assistant\tExample Employer\tjobs@example.com\thttps://example.com/apply");
   await page.locator("#parseOpportunityTable").click();
   await page.getByText("1 pasted opportunities screened", { exact: true }).waitFor();
   assert.match(await page.locator("#aiOpportunityOutput").innerText(), /Data Entry Assistant/);
