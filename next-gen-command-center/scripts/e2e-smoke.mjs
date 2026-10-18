@@ -91,6 +91,22 @@ try {
   await page.locator("#modalBack").waitFor({ state: "hidden" });
   assert.match(await page.locator("#jobRows").innerText(), /E2E Support Role/);
 
+  // Pasted-table eligibility screening works locally in scholarship mode without calling Gemini.
+  await page.locator('#nav button[data-page="career"]').click();
+  await page.locator("#opportunityType").selectOption("scholarship");
+  await page.locator("#opportunityText").fill("| Scholarship | University | Eligibility Criteria | Deadline | Official Link |\n|---|---|---|---|---|\n| Undergraduate Need-Based Scholarship | Example University | For undergraduate students; verify minimum marks and subject requirements | 2027-02-01 | https://example.edu/scholarship |");
+  await page.locator("#parseOpportunityTable").click();
+  await page.getByText("1 pasted opportunities screened", { exact: true }).waitFor();
+  assert.match(await page.locator("#aiOpportunityOutput").innerText(), /Example University/);
+  assert.match(await page.locator("#aiOpportunityOutput").innerText(), /Check requirements/);
+  assert.equal(await page.locator("#aiOpportunityOutput [data-paste-job]").count(), 1);
+  // Mixed-mode tab-separated job tables also parse without the Gemini endpoint.
+  await page.locator("#opportunityType").selectOption("mixed");
+  await page.locator("#opportunityText").fill("Job Title\\tCompany\\tEmail\\tApplication URL\\nData Entry Assistant\\tExample Employer\\tjobs@example.com\\thttps://example.com/apply");
+  await page.locator("#parseOpportunityTable").click();
+  await page.getByText("1 pasted opportunities screened", { exact: true }).waitFor();
+  assert.match(await page.locator("#aiOpportunityOutput").innerText(), /Data Entry Assistant/);
+
   // Email contacts produce one-recipient mailto drafts, never a bulk BCC list.
   await page.locator("#collectJobEmails").click();
   await page.locator("#jobEmailAssistant").waitFor({ state: "visible" });
