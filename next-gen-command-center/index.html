@@ -234,7 +234,7 @@ function parseOpportunityTableText(raw){
  if(ix.role<0||ix.company<0)throw new Error('Could not detect Role/Job Title and Company columns. Keep the header row in the pasted data.');
  const clean=v=>String(v??'').trim();
  const records=[];
- for(const line of lines.slice(1)){const row=split(line);if(!row.some(clean))continue;const get=k=>ix[k]>=0?clean(row[ix[k]]):'';let url=get('url').replace(/\\\//g,'/').replace(/\\\./g,'.').replace(/[),.;\]}]+$/,'');if(url&&!/^https?:\/\//i.test(url))url='';let role=get('role'),company=get('company');if(!role||!company)continue;
+ for(const line of lines.slice(1)){const row=split(line);if(!row.some(clean))continue;const get=k=>ix[k]>=0?clean(row[ix[k]]):'';let url=get('url').replace(/\\:/g,':').replace(/\\\//g,'/').replace(/\\\./g,'.').replace(/[),.;\]}]+$/,'');if(url&&!/^https?:\/\//i.test(url))url='';let role=get('role'),company=get('company');if(!role||!company)continue;
   const text=(role+' '+get('reason')+' '+get('fit')).toLowerCase();
   let suitability='Check requirements',reason=get('reason')||'Confirm the employer’s stated minimum education, experience and schedule.';
   const clearlyNotEligible=/(female|woman)\s+(nurse|medical officer|doctor)|\b(dermatologist|physiotherapist|speech therapist|occupational therapist|x-ray technician|advocate|principal|district polio officer|protection.*gesi|project manager.*construction|accounts manager|assistant manager research|security manager|audit.*investigation officer)\b/.test(role.toLowerCase()) ||
