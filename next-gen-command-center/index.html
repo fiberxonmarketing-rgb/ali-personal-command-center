@@ -241,15 +241,19 @@ function parseOpportunityTableText(raw){
  const clean=v=>String(v??'').trim();
  const records=[];
  for(const line of lines.slice(1)){const row=split(line);if(!row.some(clean))continue;const get=k=>ix[k]>=0?clean(row[ix[k]]):'';let url=get('url').replace(/\\:/g,':').replace(/\\\//g,'/').replace(/\\\./g,'.').replace(/[),.;\]}]+$/,'');if(url&&!/^https?:\/\//i.test(url))url='';let role=get('role'),company=get('company');if(!role||!company)continue;
-  const text=(role+' '+get('reason')+' '+get('fit')).toLowerCase();
-  let suitability='Check requirements',reason=get('reason')||'Confirm the employer’s stated minimum education, experience and schedule.';
-  const clearlyNotEligible=/(female|woman)\s+(nurse|medical officer|doctor)|\b(dermatologist|physiotherapist|speech therapist|occupational therapist|x-ray technician|advocate|principal|district polio officer|protection.*gesi|project manager.*construction|accounts manager|assistant manager research|security manager|audit.*investigation officer)\b/.test(role.toLowerCase()) ||
-   (/teacher|lecturer|school teacher/.test(role.toLowerCase())&&!/assistant|trainee/.test(role.toLowerCase())) ||
-   (/accountant|audit officer|branch banking|graduate trainee officer/.test(role.toLowerCase())&&!/junior|trainee/.test(role.toLowerCase()));
-  const goodFit=/(office assistant|office secretary|admin officer|admin assistant|data entry|customer service|customer support|receptionist|content producer|videographer|content creator|social media|digital marketing|field enumerator|data collector|hr assistant|hr, admin|sales support|computer operator)/.test(role.toLowerCase());
-  if(clearlyNotEligible){suitability='Not eligible / poor match';reason=reason||'Role appears to require a professional qualification, substantial experience, or a specific credential not established in your saved profile.'}
-  else if(goodFit){suitability='Suitable to pursue';reason=reason||'Role broadly aligns with your current profile: Karachi, BBIT Semester 1, office automation, customer support and digital marketing skills. Verify minimum education and schedule.'}
-  else {suitability='Check requirements';reason=reason||'The pasted data does not include enough requirements to confirm eligibility. Check minimum education, experience, gender-specific requirements, location and schedule.'}
+  const roleLower=role.toLowerCase();
+  let suitability='Check requirements',reason=get('reason');
+  const clearlyNotEligible=/(female|woman)\s+(nurse|medical officer|doctor|staff)|\b(dermatologist|physiotherapist|speech therapist|occupational therapist|x-ray technician|woman medical officer)\b/.test(roleLower) ||
+   (/advocate/.test(roleLower)&&/7\s*years?/.test(roleLower));
+  const goodFit=/(office assistant|office secretary|admin officer|admin assistant|data entry|customer service|customer support|receptionist|content producer|videographer|content creator|social media|digital marketing|field enumerator|data collector|hr assistant|hr, admin|sales support|computer operator)/.test(roleLower);
+  const extraChecks=/(teacher|lecturer|school teacher|accountant|audit officer|branch banking|graduate trainee officer|principal|executive assistant|project manager|manager|research officer|security manager|advocate|nurse|medical|therapist|technician)/.test(roleLower);
+  if(!reason && clearlyNotEligible)reason='The role title indicates a gender-specific or professionally qualified position that is not established in your profile. Do not apply unless the advert confirms you meet the mandatory criteria.';
+  else if(!reason && goodFit)reason='Role broadly aligns with your office automation, customer support or digital marketing skills. The pasted table does not contain full requirements, so confirm minimum education, experience and schedule.';
+  else if(!reason && extraChecks)reason='The role may require a degree, professional credential or experience not established by your profile. Verify the official requirements before deciding.';
+  else if(!reason)reason='The pasted table does not include enough requirements to confirm eligibility. Check minimum education, experience, location and schedule.';
+  if(clearlyNotEligible)suitability='Not eligible / poor match';
+  else if(goodFit)suitability='Suitable to pursue';
+  else suitability='Check requirements';
   records.push({role,company,email:get('email'),phone:get('phone'),applyUrl:url,deadline:get('deadline'),status:get('status')||'Not Applied',suitability,reason,nextAction:get('next')});
  }
  if(!records.length)throw new Error('No usable opportunity rows found.');
