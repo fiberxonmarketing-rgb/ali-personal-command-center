@@ -245,37 +245,7 @@ document.getElementById('todayDate').textContent=new Intl.DateTimeFormat('en-PK'
 document.getElementById('downloadStorageRecovery').addEventListener('click',exportStorageRecovery);
 if(storageLoadError){const recovery=document.getElementById('storageRecovery');recovery.hidden=false;document.getElementById('storageRecoveryDetail').textContent='Northstar could not safely read the saved browser workspace data. Saving is blocked to protect the original data. '+(storageLoadError.message||'Unknown storage error')+(rawStorageSnapshot===null?' No raw copy was available to export; do not clear browser data.':' Download a raw recovery copy before attempting recovery.');document.getElementById('downloadStorageRecovery').disabled=rawStorageSnapshot===null}
 
-function parseOpportunityTableText(raw){
- const lines=String(raw||'').trim().split(/\r?\n/).filter(x=>x.trim());
- if(lines.length<2)throw new Error('Paste a header row and at least one opportunity row.');
- const delim=(lines[0].match(/\t/g)||[]).length >= (lines[0].match(/,/g)||[]).length ? '\t' : ',';
- const split=line=>{if(delim==='\t')return line.split('\t').map(v=>v.trim().replace(/^"|"$/g,''));const out=[];let cur='',q=false;for(let i=0;i<line.length;i++){const c=line[i];if(c==='"'&&line[i+1]==='"'&&q){cur+='"';i++}else if(c==='"')q=!q;else if(c===','&&!q){out.push(cur.trim());cur=''}else cur+=c}out.push(cur.trim());return out};
- const norm=v=>String(v||'').toLowerCase().replace(/[^a-z0-9]/g,'');
- const headers=split(lines[0]).map(norm);
- const find=aliases=>headers.findIndex(h=>aliases.some(a=>h===norm(a)));
- const ix={role:find(['role','job type role','designation','job title','position','opportunity']),company:find(['company','employer','organization','organisation','university']),email:find(['email','contact email','email address']),phone:find(['phone','phone number','contact number','whatsapp','mobile']),url:find(['applyUrl','apply link url','application link','application url','apply link','url','website']),deadline:find(['deadline','closing date','last date','application deadline']),status:find(['status','application status']),fit:find(['fitLabel','fit label','suitability']),reason:find(['fitReason','fit reason','reasons']),next:find(['nextAction','next action'])};
- if(ix.role<0||ix.company<0)throw new Error('Could not detect Role/Job Title and Company columns. Keep the header row in the pasted data.');
- const clean=v=>String(v??'').trim();
- const records=[];
- for(const line of lines.slice(1)){const row=split(line);if(!row.some(clean))continue;const get=k=>ix[k]>=0?clean(row[ix[k]]):'';let url=get('url').replace(/\\:/g,':').replace(/\\\//g,'/').replace(/\\\./g,'.').replace(/[),.;\]}]+$/,'');if(url&&!/^https?:\/\//i.test(url))url='';let role=get('role'),company=get('company');if(!role||!company)continue;
-  const roleLower=role.toLowerCase();
-  let suitability='Check requirements',reason=get('reason');
-  const clearlyNotEligible=/(female|woman)\s+(nurse|medical officer|doctor|staff)|\b(dermatologist|physiotherapist|speech therapist|occupational therapist|x-ray technician|woman medical officer)\b/.test(roleLower) ||
-   (/advocate/.test(roleLower)&&/7\s*years?/.test(roleLower));
-  const goodFit=/(office assistant|office secretary|admin officer|admin assistant|data entry|customer service|customer support|receptionist|content producer|videographer|content creator|social media|digital marketing|field enumerator|data collector|hr assistant|hr, admin|sales support|computer operator)/.test(roleLower);
-  const extraChecks=/(teacher|lecturer|school teacher|accountant|audit officer|branch banking|graduate trainee officer|principal|executive assistant|project manager|manager|research officer|security manager|advocate|nurse|medical|therapist|technician)/.test(roleLower);
-  if(!reason && clearlyNotEligible)reason='The role title indicates a gender-specific or professionally qualified position that is not established in your profile. Do not apply unless the advert confirms you meet the mandatory criteria.';
-  else if(!reason && goodFit)reason='Role broadly aligns with your office automation, customer support or digital marketing skills. The pasted table does not contain full requirements, so confirm minimum education, experience and schedule.';
-  else if(!reason && extraChecks)reason='The role may require a degree, professional credential or experience not established by your profile. Verify the official requirements before deciding.';
-  else if(!reason)reason='The pasted table does not include enough requirements to confirm eligibility. Check minimum education, experience, location and schedule.';
-  if(clearlyNotEligible)suitability='Not eligible / poor match';
-  else if(goodFit)suitability='Suitable to pursue';
-  else suitability='Check requirements';
-  records.push({role,company,email:get('email'),phone:get('phone'),applyUrl:url,deadline:get('deadline'),status:get('status')||'Not Applied',suitability,reason,nextAction:get('next')});
- }
- if(!records.length)throw new Error('No usable opportunity rows found.');
- return records;
-}
+0
 function renderPastedOpportunityTable(records){
  const out=document.getElementById('aiOpportunityOutput');window.pastedOpportunityRecords=records;
  out.innerHTML='<div class="sectionhead"><div><h2>'+records.length+' pasted opportunities screened</h2><p>Profile used: Intermediate / Pre-Medical 45%; BBIT Semester 1; Karachi; office automation, customer support and digital marketing. This is a preliminary screen, not an employer eligibility guarantee.</p></div></div>'+
@@ -288,15 +258,18 @@ function renderPastedOpportunityTable(records){
 }
 document.getElementById('parseOpportunityTable').addEventListener('click',()=>{
  const mode=document.getElementById('opportunityType').value;
- // Mixed and scholarship tables need semantic classification; use the same secure Gemini workflow instead of silently discarding rows.
- if(mode==='mixed'||mode==='scholarship'){runOpportunityAnalysis('analyze');return}
+ const out=document.getElementById('aiOpportunityOutput');
  try{
-  const records=parseOpportunityTableText(document.getElementById('opportunityText').value);
+  // Parse structured tables locally first in every mode, so this action works without a Gemini key.
+  const records=parseOpportunityTableText(document.getElementById('opportunityText').value,mode);
   renderPastedOpportunityTable(records);
  }catch(e){
-  const out=document.getElementById('aiOpportunityOutput');
+  // Only fall back to Gemini for free-form text, never for a table-format/header error if rows look tabular.
+  const raw=document.getElementById('opportunityText').value.trim();
+  const looksTabular=/\n/.test(raw)&&(/[|\t]/.test(raw)||raw.split(/\r?\n/)[0].includes(','));
+  if(!looksTabular&&(mode==='mixed'||mode==='scholarship')){runOpportunityAnalysis('analyze');return}
   out.hidden=false;
-  out.innerHTML='<div class="notice"><b>Could not parse this table.</b><p>'+esc(e.message||'Use a header row with Role/Job Title and Company columns.')+'</p><p>For unstructured adverts, change the mode to Auto-detect mixed opportunities and choose Analyse with Gemini.</p></div>';
+  out.innerHTML='<div class="notice"><b>Could not parse this table.</b><p>'+esc(e.message||'Paste a header row and at least one data row.')+'</p><p>Supported formats: Excel/Google Sheets tab-separated paste, CSV, or Markdown pipe tables. Use Job Title + Company for jobs, or Scholarship/Program + University for scholarships. The screen is preliminary; confirm eligibility against the official advert.</p></div>';
  }
 });
 document.getElementById('saveMatchingProfile').addEventListener('click',()=>{const previous=structuredClone(state);state.profile={...(state.profile||{}),...currentMatchingProfile()};if(!save()){state=previous;renderAll();return}toast('Matching profile saved')});
