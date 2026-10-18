@@ -70,7 +70,7 @@ try {
   await page.locator('#modalFields [name="priority"]').selectOption({ label: "High" });
   await page.locator('#modalFields [name="nextAction"]').fill("Verify the create flow");
   await page.locator('#recordForm button[type="submit"]').click();
-  await page.locator("#modalBack:not(.open)").waitFor();
+  await page.locator("#modalBack").waitFor({ state: "hidden" });
   await page.locator("#page-today").waitFor({ state: "visible" });
   assert.match(await page.locator("#taskList").innerText(), /E2E smoke task/);
 
@@ -112,8 +112,7 @@ try {
 
   // The in-app audit runs local checks and both mocked AI diagnostics.
   await page.locator("#runAuditTop").click();
-  await page.locator("#auditSummary").waitFor();
-  await page.locator("#runAuditAgain").click();
+  await page.waitForFunction(() => document.getElementById("auditSummary")?.textContent.includes("0 failed"));
   await page.getByText("Gemini grounded web search", { exact: true }).waitFor();
   assert.match(await page.locator("#auditSummary").innerText(), /0 failed/);
   await page.locator("#auditClose").click();
