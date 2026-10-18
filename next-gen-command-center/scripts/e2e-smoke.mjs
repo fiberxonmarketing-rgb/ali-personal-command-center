@@ -100,10 +100,11 @@ try {
 
   // Gemini analysis renders results and adds a selected result to the pipeline.
   await page.locator("#opportunityText").fill("QA assistant role, entry-level, Karachi, apply at https://example.com/apply");
+  await page.locator("#analyzeOpportunity").evaluate(el => el.addEventListener("click", () => { window.__e2eAnalyzeClicked = true; }, { once: true }));
   await page.locator("#analyzeOpportunity").click();
   await page.waitForTimeout(1500);
-  const aiOutputText = await page.locator("#aiOpportunityOutput").innerText();
-  assert.match(aiOutputText, /AI QA Assistant/, "AI analysis output: " + aiOutputText + " · analyze button disabled: " + await page.locator("#analyzeOpportunity").isDisabled() + " · toast: " + await page.locator("#toast").innerText() + " · request failures: " + requestFailures.join(" | "));
+  const aiDiagnostics = await page.evaluate(() => ({ input: document.getElementById("opportunityText").value, clicked: Boolean(window.__e2eAnalyzeClicked), runFunction: typeof runOpportunityAnalysis, output: document.getElementById("aiOpportunityOutput").innerText, disabled: document.getElementById("analyzeOpportunity").disabled, toast: document.getElementById("toast").innerText }));
+  assert.match(aiDiagnostics.output, /AI QA Assistant/, "AI analysis diagnostics: " + JSON.stringify(aiDiagnostics) + " · request failures: " + requestFailures.join(" | "));
   await page.locator("#aiOpportunityOutput .ai-job-select").check();
   await page.locator("#addSelectedAiJobs").click();
   assert.match(await page.locator("#jobRows").innerText(), /AI QA Assistant/);
