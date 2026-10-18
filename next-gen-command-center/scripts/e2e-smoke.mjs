@@ -15,7 +15,9 @@ const origin = "http://127.0.0.1:" + address.port;
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true });
 const pageErrors = [];
+const requestFailures = [];
 page.on("pageerror", error => pageErrors.push(error.message));
+page.on("requestfailed", request => requestFailures.push(request.url() + " — " + (request.failure()?.errorText || "request failed")));
 await page.route("https://cdn.jsdelivr.net/**", route => route.fulfill({
   status: 200, contentType: "application/javascript", body: "window.XLSX = window.XLSX || {};"
 }));
@@ -99,7 +101,9 @@ try {
   // Gemini analysis renders results and adds a selected result to the pipeline.
   await page.locator("#opportunityText").fill("QA assistant role, entry-level, Karachi, apply at https://example.com/apply");
   await page.locator("#analyzeOpportunity").click();
-  await page.locator("#aiOpportunityOutput").getByText("AI QA Assistant").waitFor();
+  await page.waitForFunction(() => { const text = document.getElementById("aiOpportunityOutput")?.innerText || ""; return text.includes("AI QA Assistant") || text.includes("could not complete") || text.includes("No matching opportunities"); }, null, { timeout: 10000 });
+  const aiOutputText = await page.locator("#aiOpportunityOutput").innerText();
+  assert.match(aiOutputText, /AI QA Assistant/, "AI analysis output: " + aiOutputText + " · request failures: " + requestFailures.join(" | "));
   await page.locator("#aiOpportunityOutput .ai-job-select").check();
   await page.locator("#addSelectedAiJobs").click();
   assert.match(await page.locator("#jobRows").innerText(), /AI QA Assistant/);
