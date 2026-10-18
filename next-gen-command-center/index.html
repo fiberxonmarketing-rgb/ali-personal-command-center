@@ -245,8 +245,43 @@ document.getElementById('todayDate').textContent=new Intl.DateTimeFormat('en-PK'
 document.getElementById('downloadStorageRecovery').addEventListener('click',exportStorageRecovery);
 if(storageLoadError){const recovery=document.getElementById('storageRecovery');recovery.hidden=false;document.getElementById('storageRecoveryDetail').textContent='Northstar could not safely read the saved browser workspace data. Saving is blocked to protect the original data. '+(storageLoadError.message||'Unknown storage error')+(rawStorageSnapshot===null?' No raw copy was available to export; do not clear browser data.':' Download a raw recovery copy before attempting recovery.');document.getElementById('downloadStorageRecovery').disabled=rawStorageSnapshot===null}
 
-0
-0function renderPastedOpportunityTable(records){
+function parseOpportunityTableText(raw,mode='jobs'){
+ const lines=String(raw||'').replace(/^\uFEFF/,'').trim().split(/\r?\n/).filter(x=>x.trim());
+ if(lines.length<2)throw new Error('Paste a header row and at least one opportunity row (CSV, tab-separated, or Markdown table).');
+ const first=lines[0].trim();
+ const delim=first.includes('|')?'|':((lines[0].match(/\t/g)||[]).length>=(lines[0].match(/,/g)||[]).length?'\t':',');
+ const split=line=>{
+  if(delim==='|'){let v=line.trim();if(v.startsWith('|'))v=v.slice(1);if(v.endsWith('|'))v=v.slice(0,-1);return v.split('|').map(x=>x.trim().replace(/^"|"$/g,''))}
+  if(delim==='\t')return line.split('\t').map(v=>v.trim().replace(/^"|"$/g,''));
+  const out=[];let cur='',q=false;for(let i=0;i<line.length;i++){const c=line[i];if(c==='"'&&line[i+1]==='"'&&q){cur+='"';i++}else if(c==='"')q=!q;else if(c===','&&!q){out.push(cur.trim());cur=''}else cur+=c}out.push(cur.trim());return out
+ };
+ const isDivider=row=>delim==='|'&&row.length>0&&row.every(v=>/^:?-{3,}:?$/.test(v.replace(/\s/g,'')));
+ const data=lines.map(split),headers=data.shift().map(v=>String(v||'').toLowerCase().replace(/[^a-z0-9]/g,'')),rows=data.filter(row=>!isDivider(row));
+ const find=aliases=>headers.findIndex(h=>aliases.some(a=>h===String(a).toLowerCase().replace(/[^a-z0-9]/g,'')));
+ const ix={role:find(['role','designation','job title','position','opportunity','scholarship','scholarship name','program','programme','course','degree program','degree programme','vacancy','title']),company:find(['company','employer','organization','organisation','university','institution','provider','department','organization name','institution name','university name']),email:find(['email','contact email','email address']),phone:find(['phone','phone number','contact number','whatsapp','mobile']),url:find(['applyUrl','apply link url','application link','application url','apply link','url','website','official link','source url']),deadline:find(['deadline','closing date','last date','application deadline','application closing date']),status:find(['status','application status']),fit:find(['fitLabel','fit label','suitability','eligibility']),reason:find(['fitReason','fit reason','reasons','eligibility criteria','requirements','minimum requirements','qualification','criteria']),next:find(['nextAction','next action'])};
+ if(ix.role<0||ix.company<0)throw new Error('Could not detect opportunity/title and company, university or provider columns. Include Job Title + Company or Scholarship/Program + University headers.');
+ const clean=v=>String(v??'').trim(),records=[];
+ for(const row of rows){if(!row.some(clean))continue;const get=k=>ix[k]>=0?clean(row[ix[k]]):'',allText=row.map(clean).join(' · '),role=get('role'),company=get('company');if(!role||!company)continue;
+  let url=get('url').replace(/\\:/g,':').replace(/\\\//g,'/').replace(/\\\./g,'.').replace(/[),.;\]}]+$/,'');if(url&&!/^https?:\/\//i.test(url))url='';
+  const roleLower=role.toLowerCase(),combined=(role+' '+allText).toLowerCase(),scholarshipMode=mode==='scholarship'||/(scholarship|undergraduate admission|bachelor.?s admission|tuition fee waiver|stipend)/i.test(role+' '+allText);
+  const clearlyNotEligible=/(female|woman)\s+(nurse|medical officer|doctor|staff)|\b(dermatologist|physiotherapist|speech therapist|occupational therapist|x-ray technician|woman medical officer)\b/.test(roleLower)||(/advocate/.test(roleLower)&&/7\s*years?/.test(combined));
+  const degreeRequired=/(bachelor.?s degree required|completed bachelor|master.?s degree|phd required|doctorate required|graduate degree required|must hold a degree|degree holders only)/i.test(combined),percentageFloor=combined.match(/(?:minimum|min\.?)\s*(?:marks|percentage|score)?\s*(?:of\s*)?(\d{2,3})\s*%/i);
+  const goodFit=/(office assistant|office secretary|admin officer|admin assistant|data entry|customer service|customer support|receptionist|content producer|videographer|content creator|social media|digital marketing|field enumerator|data collector|hr assistant|sales support|computer operator)/.test(roleLower),extraChecks=/(teacher|lecturer|accountant|audit officer|graduate trainee officer|principal|executive assistant|project manager|manager|research officer|advocate|nurse|medical|therapist|technician)/.test(roleLower);
+  let suitability='Check requirements',reason=get('reason');
+  if(clearlyNotEligible){suitability='Not eligible / poor match';if(!reason)reason='The role title suggests a professionally qualified or gender-specific position not established in your profile. Verify mandatory criteria.'}
+  else if(scholarshipMode&&degreeRequired){suitability='Not eligible / poor match';reason=(reason?reason+' — ':'')+'Requirements appear to require a completed degree; your profile is at BBIT Semester 1. Verify whether current undergraduates qualify.'}
+  else if(scholarshipMode&&percentageFloor&&Number(percentageFloor[1])>45){suitability='Not eligible / poor match';reason=(reason?reason+' — ':'')+'The stated minimum percentage exceeds your recorded Intermediate result (45%). Check for relaxations or alternate criteria.'}
+  else if(scholarshipMode){if(!reason)reason='Verify education level, subject prerequisites, minimum marks, language and country criteria against the official scholarship/admission page.'}
+  else if(goodFit){suitability='Suitable to pursue';if(!reason)reason='Broadly aligns with your office automation, customer support or digital marketing skills. Confirm education, experience, location and schedule.'}
+  else if(extraChecks){if(!reason)reason='May require a degree, professional credential or experience not established by your profile. Verify official requirements.'}
+  else if(!reason)reason='The pasted row does not contain enough detail to confirm eligibility. Check education, experience, location and schedule.';
+  if(ix.fit>=0&&get('fit'))suitability=get('fit');
+  records.push({role,company,email:get('email'),phone:get('phone'),applyUrl:url,deadline:get('deadline'),status:get('status')||'Not Applied',suitability,reason,nextAction:get('next')});
+ }
+ if(!records.length)throw new Error('No usable opportunity rows found. Check that each row has a title and company/university/provider.');
+ return records;
+}
+function renderPastedOpportunityTable(records){
  const out=document.getElementById('aiOpportunityOutput');window.pastedOpportunityRecords=records;
  out.innerHTML='<div class="sectionhead"><div><h2>'+records.length+' pasted opportunities screened</h2><p>Profile used: Intermediate / Pre-Medical 45%; BBIT Semester 1; Karachi; office automation, customer support and digital marketing. This is a preliminary screen, not an employer eligibility guarantee.</p></div></div>'+
  '<div class="import-preview"><table><thead><tr><th>Add</th><th>Role</th><th>Company</th><th>Contact</th><th>Apply URL</th><th>Eligibility screen</th><th>Reason / next step</th></tr></thead><tbody>'+
