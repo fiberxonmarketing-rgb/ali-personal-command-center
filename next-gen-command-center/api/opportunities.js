@@ -64,10 +64,18 @@ export default async function handler(req, res) {
     const clientKey = String(req.headers["x-real-ip"] || req.socket?.remoteAddress || req.headers["x-forwarded-for"] || "unknown").split(",")[0].trim().slice(0, 100);
     if (!allowRequest("selftest:" + clientKey)) return res.status(429).json({ ok: false, error: "Diagnostic rate limit reached. Wait a minute and retry." });
     try {
+      const searchTest = String(req.url || "").includes("selfTest=search");
+      const testRequest = {
+        contents: [{ role: "user", parts: [{ text: searchTest
+          ? "Use Google Search to find the official careers website for Microsoft. Return a brief summary with the source URL."
+          : "Return a JSON array containing one object with the key ok and boolean value true. Return JSON only." }] }],
+        generationConfig: searchTest ? { temperature: 0 } : { temperature: 0, responseMimeType: "application/json" }
+      };
+      if (searchTest) testRequest.tools = [{ google_search: {} }];
       const check = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(MODEL) + ":generateContent", {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY },
-        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: "Reply with exactly OK." }] }], generationConfig: { temperature: 0 } }),
+        body: JSON.stringify(testRequest),
         signal: AbortSignal.timeout(20000)
       });
       const result = await check.json().catch(() => ({}));
@@ -75,8 +83,13 @@ export default async function handler(req, res) {
         console.error("Gemini self-test failed", check.status, result?.error?.status || result?.error?.message || "unknown");
         return res.status(502).json({ ok: false, geminiConfigured: true, model: MODEL, upstreamStatus: check.status, error: check.status === 401 || check.status === 403 ? "Gemini rejected the API key or its permissions." : check.status === 429 ? "Gemini quota or rate limit reached." : check.status === 404 ? "Gemini model was not found; check the configured model name." : check.status === 503 ? "Gemini is temporarily unavailable or the project has no available capacity. Retry shortly; if persistent, check Google AI Studio quota and billing." : "Gemini API returned an error; check model access and server logs." });
       }
-      const answer = (result?.candidates?.[0]?.content?.parts || []).map(p => p.text || "").join("");
-      return res.status(200).json({ ok: Boolean(answer), geminiConfigured: true, model: MODEL, geminiResponded: Boolean(answer), diagnostic: answer ? "Gemini API request succeeded." : "Gemini returned no text." });
+      const candidate = result?.candidates?.[0];
+      const answer = (candidate?.content?.parts || []).map(p => p.text || "").join("");
+      const sources = (candidate?.groundingMetadata?.groundingChunks || []).map(c => c.web).filter(w => w?.uri).length;
+      let jsonResponseValid = false;
+      if (!searchTest) { try { jsonResponseValid = Array.isArray(jsonFromText(answer)); } catch {} }
+      const ok = searchTest ? Boolean(answer) && sources > 0 : jsonResponseValid;
+      return res.status(200).json({ ok, geminiConfigured: true, model: MODEL, geminiResponded: Boolean(answer), jsonResponseValid, webSearchTest: searchTest, groundingSources: sources, diagnostic: searchTest ? (sources ? "Gemini web grounding returned source links." : "Gemini answered but did not return grounding sources.") : (jsonResponseValid ? "Gemini returned parseable JSON." : "Gemini response could not be parsed as a JSON array.") });
     } catch (error) {
       console.error("Gemini self-test network failure", error?.message || error);
       return res.status(502).json({ ok: false, geminiConfigured: true, model: MODEL, error: error?.name === "TimeoutError" ? "Gemini diagnostic timed out." : "Could not reach Gemini from the server." });
