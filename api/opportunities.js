@@ -60,7 +60,7 @@ export default async function handler(req, res) {
 
     const request = {
       contents: [{ role: "user", parts: [{ text: promptFor({ action, mode, text, query, profile: body.profile }) }] }],
-      generationConfig: { temperature: 0.15, responseMimeType: "application/json" }
+      generationConfig: action === "search" ? { temperature: 0.15 } : { temperature: 0.15, responseMimeType: "application/json" }
     };
     if (action === "search") request.tools = [{ google_search: {} }];
     const upstream = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(MODEL) + ":generateContent", {
