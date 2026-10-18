@@ -1,4 +1,4 @@
-export const config = { runtime: "nodejs" };
+export const config = { runtime: "nodejs", maxDuration: 60 };
 
 const MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
 const RATE_LIMIT = 12;
@@ -68,7 +68,7 @@ export default async function handler(req, res) {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY },
         body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: "Reply with exactly OK." }] }], generationConfig: { temperature: 0 } }),
-        signal: AbortSignal.timeout(20000)
+        signal: AbortSignal.timeout(45000)
       });
       const result = await check.json().catch(() => ({}));
       if (!check.ok) {
