@@ -1,6 +1,6 @@
 export const config = { runtime: "nodejs", maxDuration: 60 };
 
-const MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
+const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash";
 const RATE_LIMIT = 12;
 const RATE_WINDOW_MS = 60_000;
 const rateBuckets = new Map();
@@ -68,12 +68,12 @@ export default async function handler(req, res) {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY },
         body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: "Reply with exactly OK." }] }], generationConfig: { temperature: 0 } }),
-        signal: AbortSignal.timeout(45000)
+        signal: AbortSignal.timeout(20000)
       });
       const result = await check.json().catch(() => ({}));
       if (!check.ok) {
         console.error("Gemini self-test failed", check.status, result?.error?.status || result?.error?.message || "unknown");
-        return res.status(502).json({ ok: false, geminiConfigured: true, model: MODEL, upstreamStatus: check.status, error: check.status === 401 || check.status === 403 ? "Gemini rejected the API key or its permissions." : check.status === 429 ? "Gemini quota or rate limit reached." : check.status === 404 ? "Gemini model was not found; check the configured model name." : "Gemini API returned an error; check model access and server logs." });
+        return res.status(502).json({ ok: false, geminiConfigured: true, model: MODEL, upstreamStatus: check.status, error: check.status === 401 || check.status === 403 ? "Gemini rejected the API key or its permissions." : check.status === 429 ? "Gemini quota or rate limit reached." : check.status === 404 ? "Gemini model was not found; check the configured model name." : check.status === 503 ? "Gemini is temporarily unavailable or the project has no available capacity. Retry shortly; if persistent, check Google AI Studio quota and billing." : "Gemini API returned an error; check model access and server logs." });
       }
       const answer = (result?.candidates?.[0]?.content?.parts || []).map(p => p.text || "").join("");
       return res.status(200).json({ ok: Boolean(answer), geminiConfigured: true, model: MODEL, geminiResponded: Boolean(answer), diagnostic: answer ? "Gemini API request succeeded." : "Gemini returned no text." });
