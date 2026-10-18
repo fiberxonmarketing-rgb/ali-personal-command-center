@@ -270,10 +270,17 @@ function renderPastedOpportunityTable(records){
  document.getElementById('convertPastedJobs').onclick=()=>{const chosen=[...out.querySelectorAll('[data-paste-job]:checked')].map(el=>records[+el.dataset.pasteJob]);if(!chosen.length){toast('Select at least one opportunity first.');return}const seen=new Set((state.jobs||[]).map(j=>(String(j.role||'').toLowerCase()+'|'+String(j.company||'').toLowerCase())));const fresh=chosen.filter(r=>!seen.has(r.role.toLowerCase()+'|'+r.company.toLowerCase()));if(!fresh.length){toast('All selected opportunities already exist in Career Pipeline.');return}const prev=structuredClone(state);state.jobs=[...fresh.map(r=>({id:id(),role:r.role,company:r.company,email:r.email,phone:r.phone,applyUrl:r.applyUrl,deadline:r.deadline||''})),...(state.jobs||[])];if(!save()){state=prev;renderAll();return}renderAll();toast('Added '+fresh.length+' job(s); skipped '+(chosen.length-fresh.length)+' duplicate(s).')};
 }
 document.getElementById('parseOpportunityTable').addEventListener('click',()=>{
- try{const records=parseOpportunityTableText(document.getElementById('opportunityText').value);const mode=document.getElementById('opportunityType').value;const filtered=mode==='job'?records:mode==='scholarship'?[]:records;
- if(mode==='scholarship'){const out=document.getElementById('aiOpportunityOutput');out.hidden=false;out.innerHTML='<p>No undergraduate scholarship/admission records were detected in this job-table format. Paste scholarship/admission listings instead; this mode intentionally excludes Master’s and PhD opportunities.</p>';return}
- renderPastedOpportunityTable(filtered);
- }catch(e){toast(e.message||'Could not parse pasted table.')}
+ const mode=document.getElementById('opportunityType').value;
+ // Mixed and scholarship tables need semantic classification; use the same secure Gemini workflow instead of silently discarding rows.
+ if(mode==='mixed'||mode==='scholarship'){runOpportunityAnalysis('analyze');return}
+ try{
+  const records=parseOpportunityTableText(document.getElementById('opportunityText').value);
+  renderPastedOpportunityTable(records);
+ }catch(e){
+  const out=document.getElementById('aiOpportunityOutput');
+  out.hidden=false;
+  out.innerHTML='<div class="notice"><b>Could not parse this table.</b><p>'+esc(e.message||'Use a header row with Role/Job Title and Company columns.')+'</p><p>For unstructured adverts, change the mode to Auto-detect mixed opportunities and choose Analyse with Gemini.</p></div>';
+ }
 });
 document.getElementById('saveMatchingProfile').addEventListener('click',()=>{const previous=structuredClone(state);state.profile={...(state.profile||{}),...currentMatchingProfile()};if(!save()){state=previous;renderAll();return}toast('Matching profile saved')});
 
