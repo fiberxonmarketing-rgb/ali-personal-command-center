@@ -1,0 +1,133 @@
+import { createServer } from "node:http";
+import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
+import { chromium } from "playwright";
+
+const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const server = createServer((req, res) => {
+  if (req.url === "/healthz") { res.writeHead(200); res.end("ok"); return; }
+  res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+  res.end(html);
+});
+await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+const address = server.address();
+const origin = "http://127.0.0.1:" + address.port;
+const browser = await chromium.launch({ headless: true });
+const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true });
+const pageErrors = [];
+page.on("pageerror", error => pageErrors.push(error.message));
+await page.route("https://cdn.jsdelivr.net/**", route => route.fulfill({
+  status: 200, contentType: "application/javascript", body: "window.XLSX = window.XLSX || {};"
+}));
+await page.route("**/api/opportunities**", async route => {
+  const request = route.request();
+  const url = new URL(request.url());
+  if (request.method() === "GET") {
+    if (url.searchParams.get("selfTest") === "1") {
+      await route.fulfill({ json: { ok: true, geminiConfigured: true, model: "test-model", diagnostic: "Gemini returned parseable JSON." } });
+    } else if (url.searchParams.get("selfTest") === "search") {
+      await route.fulfill({ json: { ok: true, geminiConfigured: true, model: "test-model", diagnostic: "Gemini web grounding returned source links.", groundingSources: 1 } });
+    } else {
+      await route.fulfill({ json: { ok: true, geminiConfigured: true, model: "test-model", diagnostic: "API health check passed." } });
+    }
+    return;
+  }
+  await route.fulfill({ json: {
+    ok: true, model: "test-model", searchedAt: "test",
+    opportunities: [{
+      opportunity_type: "Job", designation: "AI QA Assistant", company: "Northstar Test Co",
+      email: "jobs@example.com", phone: "", application_link: "https://example.com/apply",
+      source_url: "https://example.com", deadline: "2027-01-01",
+      suitability: "Suitable to pursue", match_score: 82,
+      reasons: "Entry-level test result", missing_or_risky_requirements: "Verify official requirements",
+      next_action: "Check the original listing", source_evidence: "Mocked test fixture"
+    }],
+    sources: []
+  } });
+});
+try {
+  await page.goto(origin, { waitUntil: "domcontentloaded" });
+  await page.locator("#page-overview").waitFor({ state: "visible" });
+  assert.match(await page.title(), /Northstar/i);
+
+  // All primary navigation destinations open and set the expected active page.
+  const navPages = await page.locator("#nav button[data-page]").evaluateAll(nodes => nodes.map(n => n.dataset.page));
+  assert.equal(navPages.length, 10);
+  for (const name of navPages) {
+    await page.locator('#nav button[data-page="' + name + '"]').click();
+    await page.locator("#page-" + name).waitFor({ state: "visible" });
+    assert.equal(await page.locator("#page-" + name).evaluate(el => el.classList.contains("active")), true, "navigation failed: " + name);
+  }
+
+  // Quick add -> task create -> save -> persisted render.
+  await page.locator("#quickAdd").click();
+  assert.equal(await page.locator("#quickMenu").evaluate(el => el.classList.contains("open")), true);
+  await page.locator('#quickMenu [data-quick="task"]').click();
+  await page.locator("#modalBack.open").waitFor();
+  await page.locator('#modalFields [name="title"]').fill("E2E smoke task");
+  await page.locator('#modalFields [name="category"]').selectOption({ label: "Quick Win" });
+  await page.locator('#modalFields [name="priority"]').selectOption({ label: "High" });
+  await page.locator('#modalFields [name="nextAction"]').fill("Verify the create flow");
+  await page.locator('#recordForm button[type="submit"]').click();
+  await page.locator("#modalBack:not(.open)").waitFor();
+  await page.locator("#page-today").waitFor({ state: "visible" });
+  assert.match(await page.locator("#taskList").innerText(), /E2E smoke task/);
+
+  // Search opens the matching record and the career modal saves a contact.
+  await page.locator("#globalSearch").fill("E2E smoke task");
+  await page.locator("#searchResults.open").waitFor();
+  await page.locator("#searchResults button").first().click();
+  assert.equal(await page.locator("#page-today").evaluate(el => el.classList.contains("active")), true);
+
+  await page.locator('#nav button[data-page="career"]').click();
+  await page.locator('#page-career [data-add="job"]').click();
+  await page.locator('#modalFields [name="role"]').fill("E2E Support Role");
+  await page.locator('#modalFields [name="company"]').fill("Example Employer");
+  await page.locator('#modalFields [name="email"]').fill("careers@example.com");
+  await page.locator('#recordForm button[type="submit"]').click();
+  await page.locator("#modalBack:not(.open)").waitFor();
+  assert.match(await page.locator("#jobRows").innerText(), /E2E Support Role/);
+
+  // Email contacts produce one-recipient mailto drafts, never a bulk BCC list.
+  await page.locator("#collectJobEmails").click();
+  await page.locator("#jobEmailAssistant").waitFor({ state: "visible" });
+  assert.match(await page.locator("#jobEmailAssistant").innerText(), /Individual CV email drafts/);
+  assert.match(await page.locator("#jobEmailAssistant a").first().getAttribute("href"), /^mailto:/);
+  assert.equal(await page.locator("#jobEmailAssistant a").count() >= 1, true);
+
+  // Gemini analysis renders results and adds a selected result to the pipeline.
+  await page.locator("#opportunityText").fill("QA assistant role, entry-level, Karachi, apply at https://example.com/apply");
+  await page.locator("#analyzeOpportunity").click();
+  await page.locator("#aiOpportunityOutput").getByText("AI QA Assistant").waitFor();
+  await page.locator("#aiOpportunityOutput .ai-job-select").check();
+  await page.locator("#addSelectedAiJobs").click();
+  assert.match(await page.locator("#jobRows").innerText(), /AI QA Assistant/);
+
+  // Export is a real download action.
+  const exportPromise = page.waitForEvent("download");
+  await page.locator("#exportTop").click();
+  const download = await exportPromise;
+  assert.match(download.suggestedFilename(), /northstar/i);
+
+  // The in-app audit runs local checks and both mocked AI diagnostics.
+  await page.locator("#runAuditTop").click();
+  await page.locator("#auditSummary").waitFor();
+  await page.locator("#runAuditAgain").click();
+  await page.getByText("Gemini grounded web search", { exact: true }).waitFor();
+  assert.match(await page.locator("#auditSummary").innerText(), /0 failed/);
+  await page.locator("#auditClose").click();
+  assert.equal(await page.locator("#appAuditPanel").evaluate(el => el.classList.contains("open")), false);
+
+  // Responsive sidebar opens and closes on mobile.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator("#menuBtn").click();
+  assert.equal(await page.locator("#sidebar").evaluate(el => el.classList.contains("open")), true);
+  await page.locator('#nav button[data-page="overview"]').click();
+  assert.equal(await page.locator("#sidebar").evaluate(el => el.classList.contains("open")), false);
+
+  assert.deepEqual(pageErrors, [], "browser runtime errors were reported");
+  console.log("PASS — Northstar browser smoke tests: navigation, quick-add/task CRUD, search, career CRUD, email drafts, Gemini results, export download, system audit, and mobile navigation.");
+} finally {
+  await browser.close();
+  await new Promise(resolve => server.close(resolve));
+}
