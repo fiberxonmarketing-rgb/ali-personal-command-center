@@ -1,6 +1,6 @@
 export const config = { runtime: "nodejs" };
 
-const MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+const MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
 const RATE_LIMIT = 12;
 const RATE_WINDOW_MS = 60_000;
 const rateBuckets = new Map();
@@ -73,7 +73,7 @@ export default async function handler(req, res) {
       const result = await check.json().catch(() => ({}));
       if (!check.ok) {
         console.error("Gemini self-test failed", check.status, result?.error?.status || result?.error?.message || "unknown");
-        return res.status(502).json({ ok: false, geminiConfigured: true, model: MODEL, error: check.status === 401 || check.status === 403 ? "Gemini rejected the API key or its permissions." : check.status === 429 ? "Gemini quota or rate limit reached." : "Gemini API returned an error; check model access and server logs." });
+        return res.status(502).json({ ok: false, geminiConfigured: true, model: MODEL, upstreamStatus: check.status, error: check.status === 401 || check.status === 403 ? "Gemini rejected the API key or its permissions." : check.status === 429 ? "Gemini quota or rate limit reached." : check.status === 404 ? "Gemini model was not found; check the configured model name." : "Gemini API returned an error; check model access and server logs." });
       }
       const answer = (result?.candidates?.[0]?.content?.parts || []).map(p => p.text || "").join("");
       return res.status(200).json({ ok: Boolean(answer), geminiConfigured: true, model: MODEL, geminiResponded: Boolean(answer), diagnostic: answer ? "Gemini API request succeeded." : "Gemini returned no text." });
