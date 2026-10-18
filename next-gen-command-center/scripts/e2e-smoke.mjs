@@ -101,9 +101,9 @@ try {
   // Gemini analysis renders results and adds a selected result to the pipeline.
   await page.locator("#opportunityText").fill("QA assistant role, entry-level, Karachi, apply at https://example.com/apply");
   await page.locator("#analyzeOpportunity").click();
-  await page.waitForFunction(() => { const text = document.getElementById("aiOpportunityOutput")?.innerText || ""; return text.includes("AI QA Assistant") || text.includes("could not complete") || text.includes("No matching opportunities"); }, null, { timeout: 10000 });
+  await page.waitForTimeout(1500);
   const aiOutputText = await page.locator("#aiOpportunityOutput").innerText();
-  assert.match(aiOutputText, /AI QA Assistant/, "AI analysis output: " + aiOutputText + " · request failures: " + requestFailures.join(" | "));
+  assert.match(aiOutputText, /AI QA Assistant/, "AI analysis output: " + aiOutputText + " · analyze button disabled: " + await page.locator("#analyzeOpportunity").isDisabled() + " · toast: " + await page.locator("#toast").innerText() + " · request failures: " + requestFailures.join(" | "));
   await page.locator("#aiOpportunityOutput .ai-job-select").check();
   await page.locator("#addSelectedAiJobs").click();
   assert.match(await page.locator("#jobRows").innerText(), /AI QA Assistant/);
