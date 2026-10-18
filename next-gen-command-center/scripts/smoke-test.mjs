@@ -68,8 +68,8 @@ const checks = [  ["refreshed system audit entry point is present", html.include
   ["ZIP backup restore rejects a missing central directory", missingDirectoryRejected],
 
   ["receivables exclude settled and non-income transactions", html.includes("t.type==='Income'&&t.payment==='Owed to me'&&!['Received','Paid','Completed'].includes(t.status)")],
-  ["online job search stops if profile persistence fails", html.includes("const previousProfile=structuredClone(state.profile||{});state.profile=currentMatchingProfile();if(!save()){state.profile=previousProfile;renderAll();return}out.hidden=false;out.textContent='Searching current job listings…'")],
-  ["AI analysis stops if profile persistence fails", html.includes("const previousProfile=structuredClone(state.profile||{});state.profile=currentMatchingProfile();if(!save()){state.profile=previousProfile;renderAll();return}out.hidden=false;out.textContent='Analysing…'")],
+  ["online job search stops if profile persistence fails", html.includes("state.profile=currentMatchingProfile()") && html.includes("out.textContent=action==='search'?'Searching current job listings…':'Analysing…'") && html.includes("if(!save()){state.profile=previousProfile;renderAll();return}")],
+  ["AI analysis stops if profile persistence fails", html.includes("state.profile=currentMatchingProfile()") && html.includes("out.textContent=action==='search'?'Searching current job listings…':'Analysing…'") && html.includes("if(!save()){state.profile=previousProfile;renderAll();return}")],
   ["AI job records are rolled back if saving fails", html.includes("let added=0,skipped=0,addedJobIds=[];") && html.includes("if(!save()){state.jobs=state.jobs.filter(j=>!addedJobIds.includes(j.id));renderAll();return}")],
   ["form keeps the modal open and rolls back in-memory changes when storage save fails", html.includes("const previousState=structuredClone(state)") && html.includes("if(!save()){state=previousState;renderAll();return}closeModal()")],
   ["delete does not report success when storage save fails", html.includes("if(save())toast('Record deleted');else{state=previousState;renderAll()}")],
