@@ -59,24 +59,24 @@ export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store, max-age=0");
   res.setHeader("X-Content-Type-Options", "nosniff");
   if (req.method === "GET") {
-    if (!process.env.GEMINI_API_KEY) return res.status(503).json({ ok: false, service: "Northstar Opportunity Analyst", geminiConfigured: false, error: "GEMINI_API_KEY is missing in this deployment's environment." });
-    if (!String(req.url || "").includes("selfTest=1")) return res.status(200).json({ ok: true, service: "Northstar Opportunity Analyst", geminiConfigured: true, model: MODEL, diagnostic: "Key is present; use ?selfTest=1 to test a minimal Gemini request." });
+    if (!process.env.GEMINI_API_KEY) return res.status(503).json({ ok: false, service: "Northstar Opportunity Analyst", geminiConfigured: false, error: "GEMINI_API_KEY is missing from this deployment." });
+    if (!String(req.url || "").includes("selfTest=1")) return res.status(200).json({ ok: true, service: "Northstar Opportunity Analyst", geminiConfigured: true, model: MODEL, diagnostic: "API key is present; append ?selfTest=1 to test Gemini connectivity." });
     const clientKey = String(req.headers["x-real-ip"] || req.socket?.remoteAddress || req.headers["x-forwarded-for"] || "unknown").split(",")[0].trim().slice(0, 100);
     if (!allowRequest("selftest:" + clientKey)) return res.status(429).json({ ok: false, error: "Diagnostic rate limit reached. Wait a minute and retry." });
     try {
-      const testResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(MODEL) + ":generateContent", {
+      const check = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(MODEL) + ":generateContent", {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY },
-        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: "Return exactly this JSON object and nothing else: {\\"ok\\":true}" }] }], generationConfig: { temperature: 0, responseMimeType: "application/json" } }),
+        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: "Reply with exactly OK." }] }], generationConfig: { temperature: 0 } }),
         signal: AbortSignal.timeout(20000)
       });
-      const testData = await testResponse.json().catch(() => ({}));
-      if (!testResponse.ok) {
-        console.error("Gemini self-test failed", testResponse.status, testData?.error?.status || testData?.error?.message || "unknown");
-        return res.status(502).json({ ok: false, geminiConfigured: true, model: MODEL, error: testResponse.status === 401 || testResponse.status === 403 ? "Gemini rejected the API key or its permissions." : testResponse.status === 429 ? "Gemini quota or rate limit reached." : "Gemini API returned an error; check model access and server logs." });
+      const result = await check.json().catch(() => ({}));
+      if (!check.ok) {
+        console.error("Gemini self-test failed", check.status, result?.error?.status || result?.error?.message || "unknown");
+        return res.status(502).json({ ok: false, geminiConfigured: true, model: MODEL, error: check.status === 401 || check.status === 403 ? "Gemini rejected the API key or its permissions." : check.status === 429 ? "Gemini quota or rate limit reached." : "Gemini API returned an error; check model access and server logs." });
       }
-      const answer = (testData?.candidates?.[0]?.content?.parts || []).map(p => p.text || "").join("");
-      return res.status(200).json({ ok: true, geminiConfigured: true, model: MODEL, geminiResponded: Boolean(answer), diagnostic: answer ? "Gemini API request succeeded." : "Gemini returned no text." });
+      const answer = (result?.candidates?.[0]?.content?.parts || []).map(p => p.text || "").join("");
+      return res.status(200).json({ ok: Boolean(answer), geminiConfigured: true, model: MODEL, geminiResponded: Boolean(answer), diagnostic: answer ? "Gemini API request succeeded." : "Gemini returned no text." });
     } catch (error) {
       console.error("Gemini self-test network failure", error?.message || error);
       return res.status(502).json({ ok: false, geminiConfigured: true, model: MODEL, error: error?.name === "TimeoutError" ? "Gemini diagnostic timed out." : "Could not reach Gemini from the server." });
