@@ -118,10 +118,11 @@ try {
 
   // The in-app audit runs local checks and both mocked AI diagnostics.
   await page.locator("#runAuditTop").click();
-  await page.waitForFunction(() => document.getElementById("auditSummary")?.textContent.includes("passed ·"), null, { timeout: 10000 });
+  await page.waitForTimeout(1200);
+  const auditDiagnostics = await page.evaluate(() => ({ open: document.getElementById("appAuditPanel").classList.contains("open"), summary: document.getElementById("auditSummary").innerText, results: document.getElementById("auditResults").innerText }));
+  assert.match(auditDiagnostics.summary, /passed ·/, "System audit did not finish: " + JSON.stringify(auditDiagnostics) + " · page errors: " + pageErrors.join(" | "));
   await page.getByText("Gemini grounded web search", { exact: true }).waitFor();
-  const auditSummaryText = await page.locator("#auditSummary").innerText();
-  assert.match(auditSummaryText, /0 failed/, "System audit summary: " + auditSummaryText + " · results: " + await page.locator("#auditResults").innerText());
+  assert.match(auditDiagnostics.summary, /0 failed/, "System audit summary: " + JSON.stringify(auditDiagnostics));
   await page.locator("#auditClose").click();
   assert.equal(await page.locator("#appAuditPanel").evaluate(el => el.classList.contains("open")), false);
 
