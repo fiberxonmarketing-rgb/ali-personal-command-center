@@ -202,9 +202,9 @@ function renderTracker(){
  el.innerHTML='<div class="grid g4"><div class="kpi"><div class="kpi-label">SOURCE</div><div class="kpi-value" style="font-size:15px">'+esc(TRACKER.source||"Google Sheets")+'</div><div class="kpi-note">'+(TRACKER.private?"Private OAuth":"Published sheet — check privacy")+'</div></div><div class="kpi"><div class="kpi-label">SHEETS FOUND</div><div class="kpi-value">'+TRACKER.sheetCount+'</div></div><div class="kpi"><div class="kpi-label">ACTIONABLE</div><div class="kpi-value">'+TRACKER.priorities.length+'</div></div><div class="kpi"><div class="kpi-label">LAST SYNC</div><div class="kpi-value" style="font-size:15px">'+new Date(TRACKER.updatedAt).toLocaleTimeString()+'</div></div></div><div class="priority" style="margin-top:12px"><div class="eyebrow">WHAT SHOULD ALI WORK ON FIRST?</div><h3>Priority is calculated from deadlines, urgency, status, and importance.</h3></div>'+TRACKER.priorities.map((p,i)=>'<div class="priority '+(i?"o":"")+'"><div><span class="pill '+(i?"blue":"red")+'">'+(i===0?"DO FIRST":"NEXT")+'</span> <span class="pill purple">'+esc(p.category)+'</span></div><h3>'+esc(p.title)+'</h3><div class="meta">'+esc(p.detail)+(p.date?" · "+esc(p.date):"")+'</div></div>').join("");
 }
 async function refreshTracker(){
- let st=document.getElementById("trackerStatus");if(st)st.textContent="syncing…";
- try{let r=await fetch("/api/tracker",{cache:"no-store"}),d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||"Tracker sync failed");TRACKER={...d,ok:true};renderTrackerSnapshot();if(activeView==="tracker")renderTracker();}
- catch(e){TRACKER={ok:false,error:e.message,priorities:[]};renderTrackerSnapshot();if(activeView==="tracker")renderTracker();}
+ TRACKER={ok:false,error:"Private tracker temporarily disabled until verified user-session authorization is available.",priorities:[]};
+ let st=document.getElementById("trackerStatus");if(st)st.textContent="temporarily disabled";
+ renderTrackerSnapshot();if(activeView==="tracker")renderTracker();
 }
 function renderHome(){
  let td=tasks("today"),wa=tasks("waiting"),ca=tasks("career"),mo=tasks("money"),n=decision(),rec=0;
