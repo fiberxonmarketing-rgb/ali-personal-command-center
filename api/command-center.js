@@ -16,21 +16,26 @@ async function getTasks(listId) {
     headers: {
       Authorization: process.env.CLICKUP_API_TOKEN,
       "Content-Type": "application/json"
-    }
+    },
+    cache: "no-store"
   });
 
-  const data = await response.json();
-
   if (!response.ok) {
-    throw new Error(`ClickUp list ${listId} failed: ${JSON.stringify(data)}`);
+    // Do not retain or forward upstream response bodies; they may contain private details.
+    throw new Error("ClickUp request failed");
   }
 
+  const data = await response.json();
   return data;
 }
 
 export default async function handler(req, res) {
+  // Set before every branch so success and error responses are never cached.
+  res.setHeader("Cache-Control", "private, no-store, max-age=0");
+
   try {
     if (req.method !== "GET") {
+      res.setHeader("Allow", "GET");
       return res.status(405).json({
         ok: false,
         error: "Method not allowed"
@@ -46,7 +51,7 @@ export default async function handler(req, res) {
       });
     }
 
-    const providedKey = req.headers["x-command-center-key"];
+    const providedKey = req.headers?.["x-command-center-key"];
 
     if (!providedKey || providedKey !== accessKey) {
       return res.status(401).json({
@@ -76,8 +81,6 @@ export default async function handler(req, res) {
       })
     );
 
-    res.setHeader("Cache-Control", "private, no-store, max-age=0");
-
     return res.status(200).json({
       ok: true,
       service: "ALI Personal Command Center",
@@ -85,10 +88,11 @@ export default async function handler(req, res) {
       updatedAt: new Date().toISOString(),
       lists: Object.fromEntries(entries)
     });
-  } catch (error) {
-    return res.status(500).json({
+  } catch {
+    // Keep provider/network details out of the public API response.
+    return res.status(502).json({
       ok: false,
-      error: error.message
+      error: "ClickUp request failed. Check the connection and try again."
     });
   }
 }
