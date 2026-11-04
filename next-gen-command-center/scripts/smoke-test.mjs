@@ -56,7 +56,44 @@ const localOnlyZipEnd = 30 + "northstar-backup.json".length + 2;
 let missingDirectoryRejected = false;
 try { await zipTools.readNorthstarZip(localOnlyZipBuffer.slice(0, localOnlyZipEnd)); } catch (error) { missingDirectoryRejected = /directory is missing or malformed/i.test(error.message); }
 
-const checks = [  ["ZIP backup parser round-trips supported archives", zipRoundTripPassed],
+function makeMockResponse() {
+  return {
+    statusCode: 200,
+    headers: {},
+    body: null,
+    status(code) { this.statusCode = code; return this; },
+    setHeader(name, value) { this.headers[name] = value; },
+    json(value) { this.body = value; return this; },
+    send(value) { this.body = value; return this; },
+  };
+}
+async function invokeAI({ method = "POST", body = { type: "job", text: "Example role advert" }, apiKey = "test-key", fetchImpl = async () => ({ ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: '[{\"designation\":\"Assistant\"}]' }] } }] }) }) } = {}) {
+  const executableApi = api.replace("export default async function handler", "async function handler");
+  const handler = new Function("process", "fetch", "AbortSignal", executableApi + "\nreturn handler;")(
+    { env: apiKey ? { GEMINI_API_KEY: apiKey } : {} }, fetchImpl, AbortSignal
+  );
+  const response = makeMockResponse();
+  await handler({ method, body, headers: { "x-real-ip": "northstar-runtime-test" }, socket: { remoteAddress: "127.0.0.1" } }, response);
+  return response;
+}
+const aiGetRejected = (await invokeAI({ method: "GET" })).statusCode === 405;
+const aiMissingKeyHandled = (await invokeAI({ apiKey: "" })).statusCode === 503;
+const aiInvalidInputRejected = (await invokeAI({ body: { type: "unknown", text: "x" } })).statusCode === 400;
+const aiOversizeInputRejected = (await invokeAI({ body: { type: "job", text: "x".repeat(30001) } })).statusCode === 413;
+const aiValidResponse = await invokeAI();
+const aiValidResponsePassed = aiValidResponse.statusCode === 200 && Array.isArray(aiValidResponse.body?.result) && aiValidResponse.body.result[0]?.designation === "Assistant";
+const aiMalformedModelOutputRejected = (await invokeAI({
+  fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: "[null]" }] } }] }) })
+})).statusCode === 502;
+
+const checks = [
+  ["AI API rejects non-POST methods at runtime", aiGetRejected],
+  ["AI API handles missing server key without calling provider", aiMissingKeyHandled],
+  ["AI API rejects invalid request types at runtime", aiInvalidInputRejected],
+  ["AI API rejects oversized input at runtime", aiOversizeInputRejected],
+  ["AI API normalizes a valid mocked provider response", aiValidResponsePassed],
+  ["AI API rejects malformed mocked provider records at runtime", aiMalformedModelOutputRejected],
+  ["ZIP backup parser round-trips supported archives", zipRoundTripPassed],
   ["ZIP backup restore rejects duplicate entry names", duplicateZipRejected],
   ["ZIP backup restore rejects unsupported entry flags", flaggedZipRejected],
   ["ZIP backup restore rejects corrupted entry bytes", corruptZipRejected],
