@@ -21,11 +21,12 @@ function safeProfile(value) {
   return Object.fromEntries(fields.map(key => [key, typeof value[key] === "string" ? value[key].slice(0, 700) : ""]));
 }
 export default async function handler(req, res) {
+  // Apply privacy/security headers before any response path, including method/config errors.
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("X-Content-Type-Options", "nosniff");
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
   if (!process.env.GEMINI_API_KEY) return res.status(503).json({ error: "The AI service key is not configured. Contact the app administrator." });
   const clientKey = String(req.headers["x-real-ip"] || req.socket?.remoteAddress || req.headers["x-forwarded-for"] || "unknown").split(",")[0].trim().slice(0, 100);
-  res.setHeader("Cache-Control", "no-store");
-  res.setHeader("X-Content-Type-Options", "nosniff");
   if (!allowRequest(clientKey)) return res.status(429).json({ error: "Too many AI requests from this connection. Please wait a minute and retry." });
   const { type, text, profile: rawProfile = {} } = req.body || {};
   const profile = safeProfile(rawProfile);
@@ -50,7 +51,8 @@ export default async function handler(req, res) {
       const status = response.status;
       if (status === 401 || status === 403) return res.status(502).json({ error: "Gemini rejected the API key or its permissions. Check GEMINI_API_KEY in Vercel." });
       if (status === 429 || status === 503) return res.status(503).json({ error: "Gemini is busy or the API quota/rate limit was reached. Wait briefly and retry; no records were saved." });
-      return res.status(502).json({ error: data?.error?.message || "Gemini request failed. No records were saved." });
+      // Provider error bodies may include account/request details; expose only a generic message.
+      return res.status(502).json({ error: "Gemini request failed. No records were saved." });
     }
     const raw = data?.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("").trim();
     if (!raw) return res.status(502).json({ error: "Gemini returned no analysis. Try again; no records were saved." });
