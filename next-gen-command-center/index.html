@@ -34,6 +34,12 @@ button{min-width:48px;min-height:48px}
 .check:checked:after{content:"✓";position:absolute;color:#16212a;font-size:12px;text-align:center;font-weight:900;line-height:18px}
 .light-task .check:before{border-color:#bdc7d1}
 .job-select,.library-doc-select,.ai-job-select,input[data-picker-doc-id],input[data-paste-job],#selectAllVisibleJobs{width:48px;height:48px;min-width:48px;min-height:48px;accent-color:var(--green);vertical-align:middle;cursor:pointer}
+
+/* Modal motion: animate compositor-friendly properties while preserving the existing .modalback.open state hook. */
+.modalback{display:flex;visibility:hidden;opacity:0;pointer-events:none;transition:opacity .25s cubic-bezier(.16,1,.3,1),visibility 0s linear .25s}
+.modalback.open{display:flex;visibility:visible;opacity:1;pointer-events:auto;transition:opacity .25s cubic-bezier(.16,1,.3,1),visibility 0s linear 0s}
+.modal{opacity:0;transform:translateY(-12px) scale(.98);transition:opacity .25s cubic-bezier(.16,1,.3,1),transform .25s cubic-bezier(.16,1,.3,1)}
+.modalback.open .modal{opacity:1;transform:translateY(0) scale(1)}
 </style>
 </head>
 <body>
