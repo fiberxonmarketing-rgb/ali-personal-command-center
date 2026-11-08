@@ -56,7 +56,11 @@ const localOnlyZipEnd = 30 + "northstar-backup.json".length + 2;
 let missingDirectoryRejected = false;
 try { await zipTools.readNorthstarZip(localOnlyZipBuffer.slice(0, localOnlyZipEnd)); } catch (error) { missingDirectoryRejected = /directory is missing or malformed/i.test(error.message); }
 
-const checks = [  ["career filter exists and missing optional controls cannot abort later event bindings", html.includes('id="jobFilter"') && html.includes("const el=document.getElementById(id);if(el)el.addEventListener('change',renderAll)")],
+const checks = [
+  ["task checkboxes have task-specific accessible names", (html.match(/aria-label="Mark task '\+esc\(t\.title\)\+' as complete"/g)||[]).length===1],
+  ["document, scholarship-picker, AI, and pasted-opportunity checkboxes have accessible names", html.includes('aria-label="Select document \'+esc(d.name)+\'"') && html.includes('aria-label="Attach document \'+esc(d.name)+\' to scholarship"') && html.includes('aria-label="Select \'+esc(x.role||x.title||\'AI opportunity \'+(i+1))+\'"') && html.includes('aria-label="Select \'+esc(r.role||\'pasted opportunity \'+(i+1))+\'"')],
+  ["checkboxes and compact buttons retain 48px touch targets", html.includes(".button.small{min-width:48px;min-height:48px") && html.includes(".check{appearance:none;width:48px;height:48px") && html.includes("input[data-paste-job]")],
+  ["career filter exists and missing optional controls cannot abort later event bindings", html.includes('id="jobFilter"') && html.includes("const el=document.getElementById(id);if(el)el.addEventListener('change',renderAll)")],
   ["refreshed system audit entry point is present", html.includes('id="runAuditTop"') && html.includes('id="appAuditPanel"') && html.includes("async function runNorthstarAudit()")],
   ["system audit covers navigation, core controls, storage, and AI checks", html.includes("Workspace navigation") && html.includes("Core controls") && html.includes("Browser storage") && html.includes("Gemini grounded web search")],
   ["audit result rendering escapes all dynamic diagnostic content", html.includes("esc(x.name)") && html.includes("esc(x.detail)")],
