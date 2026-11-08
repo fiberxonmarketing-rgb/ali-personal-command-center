@@ -240,7 +240,7 @@ function parsePfCsv(raw){
 }
 function parsePfText(raw){
  const result={employeeContribution:null,employerContribution:null,balance:null,deductions:null,profit:null,withdrawals:null};
- const patterns={
+ const labels={
   employeeContribution:/(?:employee|member|subscriber|staff)\s+(?:share|contribution|deduction|deposit)/i,
   employerContribution:/(?:employer|company|organization)\s+(?:share|contribution|deposit)/i,
   balance:/(?:closing|current|total|accumulated|final|opening)\s+(?:provident\s+fund\s+)?balance|fund\s+balance/i,
@@ -249,30 +249,40 @@ function parsePfText(raw){
   withdrawals:/(?:withdrawals?|amount\s+withdrawn)/i
  };
  const lines=String(raw||'').split(/\r?\n/).map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean);
- for(const key of Object.keys(patterns)){
+ const currencyAmount=/(?:PKR|Rs\.?|₨)\s*([0-9][0-9,]*(?:\.\d{1,2})?)/i;
+ const plainAmounts=/(?:^|[^\d])([0-9]{1,3}(?:,[0-9]{3})+(?:\.\d{1,2})?|[0-9]+(?:\.\d{1,2})?)(?!\d)/g;
+ const readAmount=text=>{
+  const s=String(text||'');
+  const currency=s.match(currencyAmount);
+  if(currency){const n=Number(currency[1].replace(/,/g,''));return Number.isFinite(n)?n:null}
+  const values=[...s.matchAll(plainAmounts)].map(m=>Number(m[1].replace(/,/g,''))).filter(Number.isFinite);
+  return values.length===1?values[0]:null;
+ };
+ for(const key of Object.keys(labels)){
   for(let i=0;i<lines.length;i++){
-   if(!patterns[key].test(lines[i]))continue;
-   const candidates=[lines[i],lines[i+1]||''];
-   for(const line of candidates){
-    const cleaned=line.replace(/(?:PKR|Rs\.?|₨|USD)\s*/gi,'');
-    const nums=cleaned.match(/(?:^|[^A-Za-z])\(?-?\s*[0-9][0-9,]*(?:\.\d{1,2})?\)?/g);
-    if(nums?.length){const token=nums[nums.length-1].replace(/[(),\s]/g,'');const n=Number(token);if(Number.isFinite(n)){result[key]=n;break}}
-   }
-   if(result[key]!==null)break;
+   const match=labels[key].exec(lines[i]);if(!match)continue;
+   const tail=lines[i].slice(match.index+match[0].length);
+   let value=readAmount(tail);
+   if(value===null)value=readAmount(lines[i+1]||'');
+   if(value!==null){result[key]=value;break}
   }
  }
  return result
 }
+let pfLibraryLoads={};
 async function loadPfLibrary(src){
- if(src==='pdf'&&window.pdfjsLib)return window.pdfjsLib;
- if(src==='xlsx'&&window.XLSX)return window.XLSX;
- if(src==='ocr'&&window.Tesseract)return window.Tesseract;
+ const existing=src==='pdf'?window.pdfjsLib:src==='xlsx'?window.XLSX:window.Tesseract;
+ if(existing)return existing;
+ if(pfLibraryLoads[src])return pfLibraryLoads[src];
  const urls={pdf:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',xlsx:'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',ocr:'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'};
- await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=urls[src];script.onload=resolve;script.onerror=()=>reject(new Error('Could not load the free '+src.toUpperCase()+' reader. Check your internet connection and retry.'));document.head.appendChild(script)});
- if(src==='pdf'&&window.pdfjsLib)window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
- const lib=src==='pdf'?window.pdfjsLib:src==='xlsx'?window.XLSX:window.Tesseract;
- if(!lib)throw new Error('The '+src.toUpperCase()+' reader did not initialize.');
- return lib
+ pfLibraryLoads[src]=(async()=>{
+  await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=urls[src];script.async=true;script.crossOrigin='anonymous';script.onload=resolve;script.onerror=()=>reject(new Error('Could not load the free '+src.toUpperCase()+' reader. Check your internet connection and retry.'));document.head.appendChild(script)});
+  const lib=src==='pdf'?window.pdfjsLib:src==='xlsx'?window.XLSX:window.Tesseract;
+  if(!lib)throw new Error('The '+src.toUpperCase()+' reader did not initialize.');
+  if(src==='pdf')lib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  return lib
+ })();
+ try{return await pfLibraryLoads[src]}catch(e){delete pfLibraryLoads[src];throw e}
 }
 async function pfPdfText(file){
  const pdfjs=await loadPfLibrary('pdf'),pdf=await pdfjs.getDocument({data:await file.arrayBuffer()}).promise;
@@ -304,29 +314,29 @@ async function pfFileHash(file){
 function pfDuplicate(hash,file){
  const norm=v=>String(v||'').toLowerCase().trim();
  return (state.pfStatements||[]).find(x=>{
-  if(hash&&x.fileHash&&x.fileHash===hash)return true;
-  if(x.fileHash)return false;
+  if(hash&&x.fileHash)return x.fileHash===hash;
   const doc=(state.documents||[]).find(d=>String(d.id)===String(x.documentId));
   const priorSize=Number(x.fileSize??doc?.size);
   return norm(x.name)===norm(file.name)&&Number.isFinite(priorSize)&&priorSize===file.size&&x.added===todayISO()
  })
 }
 async function uploadPfStatement(){
- const input=document.getElementById('pfStatementFile'),file=input.files?.[0],status=document.getElementById('pfStatementStatus');
+ const input=document.getElementById('pfStatementFile'),file=input.files?.[0],status=document.getElementById('pfStatementStatus'),button=document.getElementById('uploadPfStatement');
  if(!file){status.textContent='Choose a statement file first.';return}
  const ext=(file.name.split('.').pop()||'').toLowerCase();
  const allowed=['pdf','xlsx','xls','csv','txt','png','jpg','jpeg','webp'];
  if(!allowed.includes(ext)){status.textContent='Unsupported file type.';return}
+ if(button)button.disabled=true;
  status.textContent='Checking for an existing copy…';
  let docId=null,stored=false;
  try{
   const hash=await pfFileHash(file),duplicate=pfDuplicate(hash,file);
-  if(duplicate){status.textContent='Duplicate upload blocked. This file already exists as "'+duplicate.name+'". No new copy was saved.';input.value='';return}
+  if(duplicate){status.textContent='Duplicate upload blocked. Existing statement "'+duplicate.name+'" was kept; no new copy was saved.';input.value='';return}
   status.textContent='Reading statement locally…';
   let raw='',extractionStatus='Uploaded — no readable text was detected',extracted={employeeContribution:null,employerContribution:null,balance:null,deductions:null,profit:null,withdrawals:null};
   if(['csv','txt'].includes(ext)){raw=await file.text();extractionStatus='CSV/TXT scanned locally — verify extracted values'}
   else if(['xlsx','xls'].includes(ext)){raw=await pfExcelText(file);extractionStatus='Excel workbook scanned locally — verify extracted values'}
-  else if(ext==='pdf'){raw=await pfPdfText(file);if(!raw.trim()){status.textContent='No selectable PDF text found. Trying OCR on up to 5 pages…';raw=await pfPdfOcr(file);extractionStatus='Scanned PDF OCR completed — verify every value'}else extractionStatus='PDF text scanned locally — verify extracted values'}
+  else if(ext==='pdf'){raw=await pfPdfText(file);if(!raw.trim()){status.textContent='No selectable PDF text found. Trying OCR on up to 5 pages…';raw=await pfPdfOcr(file);extractionStatus='Scanned PDF OCR completed (first 5 pages) — verify every value'}else extractionStatus='PDF text scanned locally — verify extracted values'}
   else {raw=await pfImageText(file);extractionStatus='Image OCR completed — verify every value'}
   extracted=parsePfText(raw);
   if(Object.values(extracted).every(v=>v===null)&&['csv','txt'].includes(ext))extracted=parsePfCsv(raw);
@@ -334,7 +344,7 @@ async function uploadPfStatement(){
   docId=id();await storeDocumentBlob(docId,file);stored=true;
   const previous=structuredClone(state);
   state.documents=state.documents||[];
-  state.documents.unshift({id:docId,name:file.name.replace(/\.[^.]+$/,''),originalName:file.name,category:'Provident Fund',size:file.size,mimeType:file.type||'application/octet-stream',notes:'Provident Fund statement uploaded from Money Control',added:todayISO()});
+  state.documents.unshift({id:docId,name:file.name.replace(/\.[^.]+$/,''),originalName:file.name,category:'Provident Fund',size:file.size,mimeType:file.type||'application/octet-stream',fileHash:hash,notes:'Provident Fund statement uploaded from Money Control',added:todayISO()});
   state.pfStatements=state.pfStatements||[];
   state.pfStatements.unshift({id:id(),documentId:docId,name:file.name,fileHash:hash,fileSize:file.size,added:todayISO(),extractionStatus,extractionNotes:raw.slice(0,12000),...extracted});
   if(!save()){state=previous;await removeDocumentBlob(docId);stored=false;status.textContent='Could not save workspace metadata; original file was not retained.';return}
@@ -342,6 +352,7 @@ async function uploadPfStatement(){
   const found=Object.entries(extracted).filter(([k,v])=>v!==null).map(([k,v])=>k+' = '+v).join(', ');
   status.textContent=extractionStatus+(found?'\nExtracted labelled figures: '+found:'\nNo labelled amounts were confidently detected. Check the original statement manually.');
  }catch(e){if(stored&&docId)await removeDocumentBlob(docId);status.textContent='Could not scan this file: '+(e.message||'unknown error')+'. The existing workspace records were not changed.'}
+ finally{if(button)button.disabled=false}
 }
 
 function renderJobs(){const filter=document.getElementById('jobFilter')?.value||'all';let arr=(state.jobs||[]).filter(j=>filter==='email'?!!String(j.email||'').trim():filter==='link'?!!safeExternalHttpUrl(j.applyUrl||j.application_link||''):filter==='deadline'?!!String(j.deadline||'').trim():true);document.getElementById('jobRows').innerHTML=arr.length?arr.map(j=>{const url=safeExternalHttpUrl(j.applyUrl||j.application_link||'');return '<tr><td><input type="checkbox" class="job-select" data-job-select="'+esc(j.id)+'" aria-label="Select '+esc(j.role||j.company||'job record')+'"></td><td><b>'+esc(j.role||'')+'</b><div style="margin-top:6px"><button class="button small" data-edit="job" data-id="'+esc(j.id)+'">Edit</button> <button class="button small" data-delete="job" data-id="'+esc(j.id)+'">Delete</button></div></td><td>'+esc(j.company||'')+'</td><td>'+(j.email?'<a href="mailto:'+esc(j.email)+'">'+esc(j.email)+'</a>':'')+'</td><td>'+esc(j.phone||'')+'</td><td>'+(url?'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">Open link</a>':'')+'</td><td>'+esc(j.deadline||'')+'</td></tr>'}).join(''):'<tr><td colspan="7"><div class="empty">'+(state.jobs.length?'No opportunities match this filter.':'No job opportunities recorded. Add a job to get started.')+'</div></td></tr>';const selected=[...document.querySelectorAll('#jobRows [data-job-select]:checked')];const count=document.getElementById('deleteSelectedJobs');if(count)count.textContent='Delete Selected ('+selected.length+')';const all=[...document.querySelectorAll('#jobRows [data-job-select]')],master=document.getElementById('selectAllVisibleJobs');if(master){master.checked=all.length>0&&all.every(x=>x.checked);master.indeterminate=all.some(x=>x.checked)&&!master.checked}}
