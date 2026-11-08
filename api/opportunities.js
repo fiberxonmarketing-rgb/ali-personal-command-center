@@ -125,8 +125,15 @@ export default async function handler(req, res) {
     const payload = await upstream.json().catch(() => ({}));
     if (!upstream.ok) {
       console.error("Gemini API error", upstream.status, payload?.error?.status || payload?.error?.message || "unknown");
-      const status = upstream.status === 429 ? 429 : upstream.status === 401 || upstream.status === 403 ? 503 : 502;
-      return res.status(status).json({ ok: false, error: upstream.status === 429 ? "Gemini rate limit or quota reached. Wait and try again." : "Gemini request failed. Check the server-side API key, model access and quota in Vercel/Google AI Studio." });
+      const status = upstream.status === 429 ? 429 : upstream.status === 503 ? 503 : 502;
+      const error = upstream.status === 429
+        ? "Gemini free-tier quota or rate limit reached. Wait for the quota window to reset before retrying."
+        : upstream.status === 503
+          ? "Gemini is temporarily unavailable or has no available capacity. Retry later; no opportunity results were generated."
+          : upstream.status === 401 || upstream.status === 403
+            ? "Gemini rejected the server-side API key or its permissions. Check the key configuration in Google AI Studio and Vercel."
+            : "Gemini request failed. Check model access and the server-side configuration.";
+      return res.status(status).json({ ok: false, upstreamStatus: upstream.status, error });
     }
     const candidate = payload.candidates?.[0];
     const responseText = (candidate?.content?.parts || []).filter(p => !p.thought).map(p => p.text || "").join("\n");
