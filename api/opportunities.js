@@ -1,7 +1,6 @@
 export const config = { runtime: "nodejs", maxDuration: 60 };
 
 const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash";
-const SEARCH_MODEL = process.env.GEMINI_SEARCH_MODEL || "gemini-2.5-flash";
 const RATE_LIMIT = 12;
 const RATE_WINDOW_MS = 60_000;
 const rateBuckets = new Map();
@@ -66,7 +65,7 @@ export default async function handler(req, res) {
     if (!allowRequest("selftest:" + clientKey)) return res.status(429).json({ ok: false, error: "Diagnostic rate limit reached. Wait a minute and retry." });
     try {
       const searchTest = String(req.url || "").includes("selfTest=search");
-      const selectedModel = searchTest ? SEARCH_MODEL : MODEL;
+      const selectedModel = MODEL;
       const testRequest = {
         contents: [{ role: "user", parts: [{ text: searchTest
           ? "Use Google Search to find the official careers website for Microsoft. Return a brief summary with the source URL."
@@ -113,7 +112,7 @@ export default async function handler(req, res) {
     if (action === "analyze" && !text) return res.status(400).json({ ok: false, error: "Paste one or more adverts or a table first." });
     if (action === "search" && !query) return res.status(400).json({ ok: false, error: "Enter a job or scholarship search query first." });
 
-    const selectedModel = action === "search" ? SEARCH_MODEL : MODEL;
+    const selectedModel = MODEL;
     const request = {
       contents: [{ role: "user", parts: [{ text: promptFor({ action, mode, text, query, profile: body.profile }) }] }],
       generationConfig: action === "search" ? { temperature: 0.15 } : { temperature: 0.15, responseMimeType: "application/json" }
