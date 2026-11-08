@@ -28,10 +28,15 @@ await page.route("**/api/opportunities**", async route => {
     if (url.searchParams.get("selfTest") === "1") {
       await route.fulfill({ json: { ok: true, geminiConfigured: true, model: "test-model", diagnostic: "Gemini returned parseable JSON." } });
     } else if (url.searchParams.get("selfTest") === "search") {
-      await route.fulfill({ json: { ok: true, geminiConfigured: true, model: "test-model", diagnostic: "Gemini web grounding returned source links.", groundingSources: 1 } });
+      await route.fulfill({ status: 502, json: { ok: false, geminiConfigured: true, model: "gemini-2.5-flash", upstreamStatus: 404, error: "Free grounded search is unavailable; use the manual-search fallback." } });
     } else {
       await route.fulfill({ json: { ok: true, geminiConfigured: true, model: "test-model", diagnostic: "API health check passed." } });
     }
+    return;
+  }
+  const postBody = request.postDataJSON();
+  if (postBody.action === "search") {
+    await route.fulfill({ status: 502, json: { ok: false, model: "gemini-2.5-flash", upstreamStatus: 404, error: "The free-tier Gemini search model is not available to this project. Use the built-in free Google Search fallback and analyze pasted listings." } });
     return;
   }
   await route.fulfill({ json: {
@@ -125,6 +130,12 @@ try {
   await page.locator("#aiOpportunityOutput .ai-job-select").check();
   await page.locator("#addSelectedAiJobs").click();
   assert.match(await page.locator("#jobRows").innerText(), /AI QA Assistant/);
+
+  // Grounded search failure exposes a safe no-cost Google Search fallback.
+  await page.locator("#jobSearchQuery").fill("entry level jobs Karachi");
+  await page.locator("#searchJobsOnline").click();
+  await page.getByText("Free search fallback", { exact: false }).waitFor();
+  assert.match(await page.locator("#aiOpportunityOutput a").getAttribute("href"), /^https:\/\/www\.google\.com\/search\?q=/);
 
   // Export is a real download action.
   const exportPromise = page.waitForEvent("download");
