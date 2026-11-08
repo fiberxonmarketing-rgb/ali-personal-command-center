@@ -303,7 +303,13 @@ async function pfFileHash(file){
 }
 function pfDuplicate(hash,file){
  const norm=v=>String(v||'').toLowerCase().trim();
- return (state.pfStatements||[]).find(x=>(hash&&x.fileHash===hash)||(!hash&&norm(x.name)===norm(file.name)&&Number(x.fileSize)===file.size&&x.added===todayISO()))
+ return (state.pfStatements||[]).find(x=>{
+  if(hash&&x.fileHash&&x.fileHash===hash)return true;
+  if(x.fileHash)return false;
+  const doc=(state.documents||[]).find(d=>String(d.id)===String(x.documentId));
+  const priorSize=Number(x.fileSize??doc?.size);
+  return norm(x.name)===norm(file.name)&&Number.isFinite(priorSize)&&priorSize===file.size&&x.added===todayISO()
+ })
 }
 async function uploadPfStatement(){
  const input=document.getElementById('pfStatementFile'),file=input.files?.[0],status=document.getElementById('pfStatementStatus');
