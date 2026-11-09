@@ -142,6 +142,7 @@ try {
   await page.locator('#page-projects [data-add="project"]').click();
   await page.locator('#modalFields [name="name"]').fill("E2E Project Workspace");
   await page.locator('#modalFields [name="status"]').selectOption({ label: "In progress" });
+  await page.locator('#modalFields [name="progress"]').fill("0");
   await page.locator('#modalFields [name="outcome"]').fill("Verify integrated project workflows");
   await page.locator('#modalFields [name="nextAction"]').fill("Complete project smoke checks");
   await page.locator('#recordForm button[type="submit"]').click();
