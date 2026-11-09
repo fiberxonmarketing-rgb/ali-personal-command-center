@@ -217,7 +217,7 @@ try {
     name: "northstar-pf-e2e.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 Northstar test fixture")
   });
   await page.locator("#uploadPfStatement").click();
-  await page.getByText(/PDF text scanned locally/).waitFor();
+  await page.locator("#pfStatementStatus").getByText(/PDF text scanned locally/).waitFor();
   assert.match(await page.locator("#pfStatementStatus").innerText(), /employeeContribution = 5000/);
   assert.match(await page.locator("#pfStatementStatus").innerText(), /employerContribution = 2000/);
 
@@ -226,7 +226,7 @@ try {
     name: "northstar-pf-e2e.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: Buffer.from("Northstar XLSX fixture")
   });
   await page.locator("#uploadPfStatement").click();
-  await page.getByText(/Excel workbook scanned locally/).waitFor();
+  await page.locator("#pfStatementStatus").getByText(/Excel workbook scanned locally/).waitFor();
   assert.match(await page.locator("#pfStatementStatus").innerText(), /employeeContribution = 5000/);
   assert.match(await page.locator("#pfStatementStatus").innerText(), /employerContribution = 2000/);
 
