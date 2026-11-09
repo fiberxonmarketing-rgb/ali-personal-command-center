@@ -100,7 +100,17 @@ try {
 
   // Course linkage and the Supervisor's manual priority override stay in the same persisted workspace.
   await page.locator('#nav button[data-page="learning"]').click();
-  await page.locator('#page-learning [data-add="course"]').click();
+  const addCourseButton = page.locator('#page-learning [data-add="course"]');
+  await addCourseButton.click();
+  assert.equal(await page.locator('#modalBack').getAttribute('aria-hidden'), 'false');
+  await page.keyboard.press('Shift+Tab');
+  assert.equal(await page.locator('#recordForm button[type="submit"]').evaluate(el => el === document.activeElement), true, 'modal did not wrap Shift+Tab to last control');
+  await page.keyboard.press('Tab');
+  assert.equal(await page.locator('#modalFields [name="name"]').evaluate(el => el === document.activeElement), true, 'modal did not wrap Tab to first control');
+  await page.keyboard.press('Escape');
+  await page.locator('#modalBack').waitFor({ state: 'hidden' });
+  assert.equal(await addCourseButton.evaluate(el => el === document.activeElement), true, 'modal did not restore focus to its trigger');
+  await addCourseButton.click();
   await page.locator('#modalFields [name="name"]').fill("E2E Course");
   await page.locator('#modalFields [name="category"]').selectOption({ label: "Technology" });
   await page.locator('#modalFields [name="status"]').selectOption({ label: "In progress" });
