@@ -19,7 +19,23 @@ const requestFailures = [];
 page.on("pageerror", error => pageErrors.push(error.message));
 page.on("requestfailed", request => requestFailures.push(request.url() + " — " + (request.failure()?.errorText || "request failed")));
 await page.route("https://cdn.jsdelivr.net/**", route => route.fulfill({
-  status: 200, contentType: "application/javascript", body: "window.XLSX = window.XLSX || {};"
+  status: 200, contentType: "application/javascript", body: `window.XLSX = {
+    read: () => ({ SheetNames: ["PF Statement"], Sheets: { "PF Statement": {} } }),
+    utils: { sheet_to_csv: () => "Employee contribution PKR 5,000\\nEmployer contribution PKR 2,000\\nClosing balance PKR 7,000" }
+  };`
+}));
+await page.route("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/**", route => route.fulfill({
+  status: 200, contentType: "application/javascript", body: `window.pdfjsLib = {
+    GlobalWorkerOptions: {},
+    getDocument: () => ({ promise: Promise.resolve({
+      numPages: 1,
+      getPage: async () => ({ getTextContent: async () => ({ items: [
+        { str: "Employee contribution PKR 5,000" },
+        { str: "Employer contribution PKR 2,000" },
+        { str: "Closing balance PKR 7,000" }
+      ] }) })
+    }) })
+  };`
 }));
 await page.route("**/api/opportunities**", async route => {
   const request = route.request();
@@ -195,6 +211,24 @@ try {
   await page.locator("#bankAlertText").fill(bankAlertFixture);
   await page.locator("#parseBankAlert").click();
   await page.getByText("Possible duplicate found in the ledger. No review item was added.", { exact: true }).waitFor();
+
+  // PDF statement reader: deterministic local PDF.js fixture verifies text extraction and saved review metadata.
+  await page.locator("#pfStatementFile").setInputFiles({
+    name: "northstar-pf-e2e.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 Northstar test fixture")
+  });
+  await page.locator("#uploadPfStatement").click();
+  await page.getByText(/PDF text scanned locally/).waitFor();
+  assert.match(await page.locator("#pfStatementStatus").innerText(), /employeeContribution = 5000/);
+  assert.match(await page.locator("#pfStatementStatus").innerText(), /employerContribution = 2000/);
+
+  // XLSX statement reader: deterministic SheetJS fixture verifies workbook-to-CSV extraction.
+  await page.locator("#pfStatementFile").setInputFiles({
+    name: "northstar-pf-e2e.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: Buffer.from("Northstar XLSX fixture")
+  });
+  await page.locator("#uploadPfStatement").click();
+  await page.getByText(/Excel workbook scanned locally/).waitFor();
+  assert.match(await page.locator("#pfStatementStatus").innerText(), /employeeContribution = 5000/);
+  assert.match(await page.locator("#pfStatementStatus").innerText(), /employerContribution = 2000/);
 
   // PF reader accepts a reconciled synthetic JSON fixture, creates a portfolio record, and blocks re-upload.
   const pfFixture = {
