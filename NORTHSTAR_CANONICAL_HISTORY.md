@@ -55,7 +55,7 @@ Closed PRs #1–20 and #29 are historical records. Merged fixes are part of the 
 | `https://northstar-personal-command-center-6b7i6aau9.vercel.app/` | Commit `3671ca03...` | Previous preview; mobile overflow test failed at 390px; superseded by compact-header fix |
 | `https://northstar-personal-command-center-j90jnsrui.vercel.app/` | Commit `91c40042...` | Previous exact-SHA preview; superseded by latest regression-tested build |
 
-**Current PR #35 preview:** `https://northstar-personal-command-center-i36hwfmqq.vercel.app/` — Vercel READY, exact Git SHA `c2a07e206e12ab732dfdafb3895a7497c496d290`. This is a preview, not production.
+**Current PR #35 preview:** `https://northstar-personal-command-center-f05aexsks.vercel.app/` — Vercel READY, exact Git SHA `c33002aa0d774c8e5966c4acec9ea358f417e490`. This is a preview, not production.
 
 ## Verified current code changes on PR #35
 
@@ -64,14 +64,15 @@ Closed PRs #1–20 and #29 are historical records. Merged fixes are part of the 
 - Added optional task-to-course and task-to-project relationships plus due date.
 - Applied Pearl Ivory (#F9F6EE), black and muted champagne-gold (#C8A96A) palette tokens.
 - Added navigation regression coverage for the Admin / Supervisor page.
+- Added Course Resource Hub CRUD for course-linked direct URLs, Markdown notes, attached files (including PDF/syllabus), and resource edit/delete; attached files are also recorded in the shared Document Library and complete backup path.
 - Mobile header compact-control fix passed the 390px no-horizontal-overflow Playwright assertion.
 - Admin navigation, task/course linkage, persisted manual priority override, modal initial focus, Shift+Tab/Tab wrapping, Escape dismissal and trigger focus restoration passed the latest Playwright run.
-- Latest smoke workflow: PASS. Latest regression workflow: PASS (`42699703403`).
+- Latest smoke workflow: PASS. Latest regression workflow: PASS (`42700394113`).
 
 ## Explicitly incomplete acceptance criteria
 
 - Full two-way synchronization among tasks, courses, projects, discipline metrics and system logs.
-- Course Resource Hub for Markdown notes, direct resources, PDFs/syllabus and video progress.
+- Advanced course video embedding inside the resource hub and a syllabus-specific module checklist still need verification; the current course YouTube player and lesson-count progress remain available.
 - Project-type-specific tender, bidding and agency command views.
 - Full WAI-ARIA modal conformance across every modal, including focus trap, initial focus, Escape and focus restoration.
 - Centralized durable system log and auditable override history.
