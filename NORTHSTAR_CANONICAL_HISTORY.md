@@ -1,6 +1,6 @@
 # Northstar canonical history and deprecation register
 
-**Last checked:** 2026-11-09 UTC  
+**Last checked:** 2026-11-09 UTC — updated after latest regression run  
 **Repository:** `fiberxonmarketing-rgb/ali-personal-command-center`  
 **Canonical integration candidate:** `integration/northstar-unified-command-center`  
 **Canonical PR:** [#35 — Northstar unified integration](https://github.com/fiberxonmarketing-rgb/ali-personal-command-center/pull/35)  
@@ -16,16 +16,16 @@
 
 ## Integrated feature PRs — superseded as standalone candidates
 
-The following open draft PRs are represented in the PR #35 integration branch according to its verified PR description and source history. Their branches and commits are retained as historical evidence; do not delete them.
+The following standalone PRs have been closed as superseded by PR #35 after source-history and integration checks. Their branches and commits are retained as historical evidence; do not delete them.
 
 | PR | Feature area | Status in canonical candidate |
 |---|---|---|
-| [#31](https://github.com/fiberxonmarketing-rgb/ali-personal-command-center/pull/31) | Redesign, accessibility, audit and regression workflow | Integrated; re-verify full accessibility requirements |
-| [#32](https://github.com/fiberxonmarketing-rgb/ali-personal-command-center/pull/32) | Learning & Courses 2.0 | Integrated; resource-hub requirements remain incomplete |
-| [#33](https://github.com/fiberxonmarketing-rgb/ali-personal-command-center/pull/33) | Projects & Assets 2.0 | Integrated; project-specific workflows require further verification |
-| [#34](https://github.com/fiberxonmarketing-rgb/ali-personal-command-center/pull/34) | Money Control 2.0, PF and investments | Integrated; statement-reader E2E must pass |
+| [#31](https://github.com/fiberxonmarketing-rgb/ali-personal-command-center/pull/31) | Redesign, accessibility, audit and regression workflow | CLOSED / UNMERGED; source ancestry retained in PR #35 |
+| [#32](https://github.com/fiberxonmarketing-rgb/ali-personal-command-center/pull/32) | Learning & Courses 2.0 | CLOSED / UNMERGED; source ancestry retained in PR #35 |
+| [#33](https://github.com/fiberxonmarketing-rgb/ali-personal-command-center/pull/33) | Projects & Assets 2.0 | CLOSED / UNMERGED; feature code and relevant tests represented in PR #35; original branch retained |
+| [#34](https://github.com/fiberxonmarketing-rgb/ali-personal-command-center/pull/34) | Money Control 2.0, PF and investments | CLOSED / UNMERGED; source ancestry retained in PR #35 |
 
-These PRs are not separate release candidates. Do not close them until the latest PR #35 regression suite passes and a final comparison confirms the relevant commits and tests are represented. Closing a PR is non-destructive; deleting its branch is not part of this cleanup.
+These PRs are not separate release candidates. Their closure did not merge or delete code; historical branches and deployment records remain available. PR #33 had four branch-unique commits; source review confirmed the project workspace, notes, linked tasks, assets and contact-filter features are represented in the integration candidate. No historical branch was deleted.
 
 ## Independent open work — retain, do not fold blindly
 
@@ -52,10 +52,10 @@ Closed PRs #1–20 and #29 are historical records. Merged fixes are part of the 
 | `https://northstar-personal-command-center-2l789me4n.vercel.app/` | Projects & Assets 2.0 | Feature preview; superseded by PR #35 integration |
 | `https://northstar-personal-command-center-lj8ir1gkf.vercel.app/` | Money Control 2.0 | Feature preview; superseded by PR #35 integration |
 | `https://northstar-personal-command-center-m7aufqo8a.vercel.app/` | PDF/XLSX E2E fixtures | Historical test preview |
-| `https://northstar-personal-command-center-6b7i6aau9.vercel.app/` | Commit `3671ca03...` | Previous preview; mobile overflow test failed at 390px |
-| `https://northstar-personal-command-center-bswq1utp8.vercel.app/` | Commit `9e93b7e...` | Build in progress when last checked; not canonical |
+| `https://northstar-personal-command-center-6b7i6aau9.vercel.app/` | Commit `3671ca03...` | Previous preview; mobile overflow test failed at 390px; superseded by compact-header fix |
+| `https://northstar-personal-command-center-j90jnsrui.vercel.app/` | Commit `91c40042...` | Previous exact-SHA preview; superseded by latest regression-tested build |
 
-The latest PR #35 preview must be updated in this register only after Vercel reports READY and its Git SHA exactly matches the latest PR head.
+**Current PR #35 preview:** `https://northstar-personal-command-center-i36hwfmqq.vercel.app/` — Vercel READY, exact Git SHA `c2a07e206e12ab732dfdafb3895a7497c496d290`. This is a preview, not production.
 
 ## Verified current code changes on PR #35
 
@@ -64,7 +64,9 @@ The latest PR #35 preview must be updated in this register only after Vercel rep
 - Added optional task-to-course and task-to-project relationships plus due date.
 - Applied Pearl Ivory (#F9F6EE), black and muted champagne-gold (#C8A96A) palette tokens.
 - Added navigation regression coverage for the Admin / Supervisor page.
-- Mobile header compact-control fix is committed; its 390px Playwright retest is pending.
+- Mobile header compact-control fix passed the 390px no-horizontal-overflow Playwright assertion.
+- Admin navigation, task/course linkage, persisted manual priority override, modal initial focus, Shift+Tab/Tab wrapping, Escape dismissal and trigger focus restoration passed the latest Playwright run.
+- Latest smoke workflow: PASS. Latest regression workflow: PASS (`42699703403`).
 
 ## Explicitly incomplete acceptance criteria
 
@@ -74,7 +76,7 @@ The latest PR #35 preview must be updated in this register only after Vercel rep
 - Full WAI-ARIA modal conformance across every modal, including focus trap, initial focus, Escape and focus restoration.
 - Centralized durable system log and auditable override history.
 - Cloud database synchronization and ClickUp task reconciliation; localStorage/IndexedDB is not cloud sync.
-- Layout execution <=13ms and zero layout thrashing measurement.
+- Layout execution <=13ms and zero layout thrashing measurement; repository search found no recorded benchmark or test proving this threshold. Preserve the compositor-only opacity/transform modal transitions introduced by commit `673d00920c2991d7921834c1dbf09df9695b5f0c` until a measured replacement is validated.
 - Full CRUD and persistence regression across all modules and data restore paths.
 
 ## Cleanup safety rules
