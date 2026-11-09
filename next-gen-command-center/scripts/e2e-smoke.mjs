@@ -161,7 +161,7 @@ try {
 
   const projectUpload = page.locator('#projectWorkspace [data-project-upload]').first();
   await projectUpload.setInputFiles({ name: "northstar-project-e2e.txt", mimeType: "text/plain", buffer: Buffer.from("Northstar project binary round-trip fixture.") });
-  await page.getByText("northstar-project-e2e", { exact: true }).waitFor();
+  await page.locator("#projectWorkspace").getByText("northstar-project-e2e", { exact: true }).waitFor();
   const projectDownloadPromise = page.waitForEvent("download");
   await page.locator('#projectWorkspace [data-project-download]').first().click();
   const projectDownload = await projectDownloadPromise;
