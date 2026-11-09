@@ -103,10 +103,12 @@ try {
   const addCourseButton = page.locator('#page-learning [data-add="course"]');
   await addCourseButton.click();
   assert.equal(await page.locator('#modalBack').getAttribute('aria-hidden'), 'false');
+  assert.equal(await page.locator('#modalFields [name="name"]').evaluate(el => el === document.activeElement), true, 'modal did not place initial focus in the first form field');
+  await page.locator('#modalClose').focus();
   await page.keyboard.press('Shift+Tab');
-  assert.equal(await page.locator('#recordForm button[type="submit"]').evaluate(el => el === document.activeElement), true, 'modal did not wrap Shift+Tab to last control');
+  assert.equal(await page.locator('#recordForm button[type="submit"]').evaluate(el => el === document.activeElement), true, 'modal did not wrap Shift+Tab from the first control to the last control');
   await page.keyboard.press('Tab');
-  assert.equal(await page.locator('#modalFields [name="name"]').evaluate(el => el === document.activeElement), true, 'modal did not wrap Tab to first control');
+  assert.equal(await page.locator('#modalClose').evaluate(el => el === document.activeElement), true, 'modal did not wrap Tab from the last control to the first control');
   await page.keyboard.press('Escape');
   await page.locator('#modalBack').waitFor({ state: 'hidden' });
   assert.equal(await addCourseButton.evaluate(el => el === document.activeElement), true, 'modal did not restore focus to its trigger');
