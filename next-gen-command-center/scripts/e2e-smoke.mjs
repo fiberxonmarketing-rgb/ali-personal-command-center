@@ -98,6 +98,31 @@ try {
   await page.locator("#page-today").waitFor({ state: "visible" });
   assert.match(await page.locator("#taskList").innerText(), /E2E smoke task/);
 
+  // Course linkage and the Supervisor's manual priority override stay in the same persisted workspace.
+  await page.locator('#nav button[data-page="learning"]').click();
+  await page.locator('#page-learning [data-add="course"]').click();
+  await page.locator('#modalFields [name="name"]').fill("E2E Course");
+  await page.locator('#modalFields [name="category"]').selectOption({ label: "Technology" });
+  await page.locator('#modalFields [name="status"]').selectOption({ label: "In progress" });
+  await page.locator('#modalFields [name="progress"]').fill("20");
+  await page.locator('#modalFields [name="totalLessons"]').fill("5");
+  await page.locator('#modalFields [name="completedLessons"]').fill("1");
+  await page.locator('#recordForm button[type="submit"]').click();
+  await page.locator("#modalBack").waitFor({ state: "hidden" });
+  await page.locator('#nav button[data-page="today"]').click();
+  await page.locator('#taskList [data-edit="task"]').first().click();
+  await page.locator('#modalFields [name="courseId"]').selectOption({ label: "E2E Course" });
+  await page.locator('#recordForm button[type="submit"]').click();
+  await page.locator("#modalBack").waitFor({ state: "hidden" });
+  await page.locator('#nav button[data-page="admin"]').click();
+  assert.match(await page.locator("#supervisorPriorityMatrix").innerText(), /Course: E2E Course/);
+  const override = page.locator('#supervisorPriorityMatrix [data-priority-override]').first();
+  await override.selectOption("90");
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("northstar-command-center-v1")).priorityOverrides[
+    document.querySelector("[data-priority-override]")?.dataset.priorityOverride
+  ]), "90");
+  await page.locator('#nav button[data-page="today"]').click();
+
   // Search opens the matching record and the career modal saves a contact.
   await page.locator("#globalSearch").fill("E2E smoke task");
   await page.locator("#searchResults.open").waitFor();
