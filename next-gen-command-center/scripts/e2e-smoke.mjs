@@ -75,7 +75,8 @@ try {
 
   // All primary navigation destinations open and set the expected active page.
   const navPages = await page.locator("#nav button[data-page]").evaluateAll(nodes => nodes.map(n => n.dataset.page));
-  assert.equal(navPages.length, 9);
+  assert.equal(navPages.length, 10);
+  assert.ok(navPages.includes("admin"), "Admin / Supervisor view is missing");
   for (const name of navPages) {
     await page.locator('#nav button[data-page="' + name + '"]').click();
     await page.locator("#page-" + name).waitFor({ state: "visible" });
