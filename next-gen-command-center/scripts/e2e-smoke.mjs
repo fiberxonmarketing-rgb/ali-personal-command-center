@@ -287,6 +287,12 @@ try {
   assert.equal(await page.locator("#sidebar").evaluate(el => el.classList.contains("open")), true);
   await page.locator('#nav button[data-page="overview"]').click();
   assert.equal(await page.locator("#sidebar").evaluate(el => el.classList.contains("open")), false);
+  const mobileWidth = await page.evaluate(() => ({
+    viewport: document.documentElement.clientWidth,
+    document: document.documentElement.scrollWidth
+  }));
+  assert.ok(mobileWidth.document <= mobileWidth.viewport,
+    "mobile horizontal overflow: " + JSON.stringify(mobileWidth));
 
   assert.deepEqual(pageErrors, [], "browser runtime errors were reported");
   console.log("PASS — Northstar browser smoke tests: navigation, quick-add/task CRUD, search, career CRUD, email drafts, Gemini results, export download, system audit, and mobile navigation.");
