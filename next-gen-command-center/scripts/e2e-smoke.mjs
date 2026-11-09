@@ -121,6 +121,29 @@ try {
   await page.locator('#modalFields [name="completedLessons"]').fill("1");
   await page.locator('#recordForm button[type="submit"]').click();
   await page.locator("#modalBack").waitFor({ state: "hidden" });
+
+  // Course Resource Hub supports linked notes, direct URLs, local files, edit and delete.
+  await page.locator('#courseResourceCourse').selectOption({ label: "E2E Course" });
+  await page.locator('#courseResourceTitle').fill("E2E syllabus");
+  await page.locator('#courseResourceType').selectOption({ label: "PDF / Syllabus" });
+  await page.locator('#courseResourceUrl').fill("https://example.com/e2e-syllabus.pdf");
+  await page.locator('#courseResourceNotes').fill("## Week 1\\n- Introduction");
+  await page.locator('#courseResourceFile').setInputFiles({
+    name: "E2E syllabus.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4\\n% Northstar synthetic fixture\\n%%EOF")
+  });
+  await page.locator("#courseResourceSave").click();
+  await page.locator('#courseResourceList').getByText("E2E syllabus", { exact: true }).waitFor();
+  assert.equal(await page.locator('#courseResourceList [data-download-course-resource]').count(), 1);
+  await page.locator('#courseResourceList [data-edit-course-resource]').click();
+  await page.locator('#courseResourceTitle').fill("E2E syllabus updated");
+  await page.locator("#courseResourceSave").click();
+  await page.locator('#courseResourceList').getByText("E2E syllabus updated", { exact: true }).waitFor();
+  page.once("dialog", dialog => dialog.accept());
+  await page.locator('#courseResourceList [data-delete-course-resource]').click();
+  await page.locator('#courseResourceList').getByText("No resources saved for this course yet.").waitFor();
+
   await page.locator('#nav button[data-page="today"]').click();
   await page.locator('#taskList [data-edit="task"]').first().click();
   await page.locator('#modalFields [name="courseId"]').selectOption({ label: "E2E Course" });
