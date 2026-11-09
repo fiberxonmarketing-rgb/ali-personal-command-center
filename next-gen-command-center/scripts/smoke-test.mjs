@@ -110,6 +110,15 @@ const checks = [
   ["API key is not embedded in frontend", !/AIza[0-9A-Za-z_-]{30,}/.test(html)],
   ["legacy Google OAuth entrypoint is disabled", legacyGoogleAuth.includes("status(410)")],
   ["legacy Google callback cannot exchange or display tokens", legacyGoogleCallback.includes("status(410)") && !legacyGoogleCallback.includes("oauth2.googleapis.com/token") && !legacyGoogleCallback.includes("refresh_token")],
+
+  ["integrated project workspace supports linked tasks and uploaded assets", html.includes("async function uploadProjectAssets") && html.includes("function renderProjects()") && html.includes("d.projectId=d.projectId||''") && html.includes("data-project-upload") && html.includes("data-project-download")],
+  ["project and money modal fields coexist", html.includes("if(type==='projectAsset')") && html.includes("name=\\"projectId\\"") && html.includes("paymentMethod") && html.includes("referenceId")],
+  ["monthly savings and emergency fund have validated save flows", html.includes("saveMonthlySavingsTarget") && html.includes("addMonthlySavingsContribution") && html.includes("saveEmergencyFund") && html.includes("Enter valid emergency-fund amounts.")],
+  ["bank alerts remain pending until human approval and duplicates are blocked", html.includes("function bankAlertParse(") && html.includes("Pending review created. This has NOT been added to your ledger.") && html.includes("data-approve-bank-alert") && html.includes("Possible duplicate — saving blocked.")],
+  ["PF statement reader validates reviewed investment records and unit reconciliation", html.includes("async function uploadPfStatement()") && html.includes("investmentRecord.fundName!=='Meezan Cash Fund'") && html.includes("closingUnitBalance") && html.includes("Math.abs(Number(investmentRecord.openingUnitBalance)+sum-Number(investmentRecord.closingUnitBalance))")],
+  ["investment portfolio remains separate from safe-cash ledger", html.includes("function renderPfInvestments()") && html.includes("state.pfInvestments") && html.includes("function safeCash()")],
+  ["public source defaults contain no personal profile or sample-task data", html.includes("profile:{education:'',currentStudy:'',semester:'',location:'',experience:'',skills:'',preferredRoles:''},tasks:[]") && !html.includes("BBIT at Virtual University") && !html.includes("Clinical Skills Lab Attendant") && !html.includes("Karachi, Pakistan")],
+  ["scholarship marks and degree requirements require profile-based manual verification", html.includes("A minimum marks threshold was detected. Compare it with your own education record") && !html.includes("recorded Intermediate result (45%)") && !html.includes("your profile is at BBIT Semester 1")],
 ];
 
 for (const [name, passed] of checks) {
