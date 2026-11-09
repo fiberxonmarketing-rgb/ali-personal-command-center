@@ -291,8 +291,14 @@ try {
     viewport: document.documentElement.clientWidth,
     document: document.documentElement.scrollWidth
   }));
+  const mobileOverflowElements = await page.evaluate(() => [...document.querySelectorAll("body *")]
+    .map(el => ({ tag: el.tagName, id: el.id, className: String(el.className || "").slice(0,100),
+      left: Math.round(el.getBoundingClientRect().left), right: Math.round(el.getBoundingClientRect().right),
+      width: Math.round(el.getBoundingClientRect().width) }))
+    .filter(el => el.right > document.documentElement.clientWidth + 1 || el.left < -1)
+    .sort((a,b) => b.right-a.right).slice(0,12));
   assert.ok(mobileWidth.document <= mobileWidth.viewport,
-    "mobile horizontal overflow: " + JSON.stringify(mobileWidth));
+    "mobile horizontal overflow: " + JSON.stringify({ ...mobileWidth, offenders: mobileOverflowElements }));
 
   assert.deepEqual(pageErrors, [], "browser runtime errors were reported");
   console.log("PASS — Northstar browser smoke tests: navigation, quick-add/task CRUD, search, career CRUD, email drafts, Gemini results, export download, system audit, and mobile navigation.");
