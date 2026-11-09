@@ -137,6 +137,99 @@ try {
   await page.getByText("Free search fallback", { exact: false }).waitFor();
   assert.match(await page.locator("#aiOpportunityOutput a").getAttribute("href"), /^https:\/\/www\.google\.com\/search\?q=/);
 
+  // Projects 2.0: create a project, link a task, upload a real local file and download it again.
+  await page.locator('#nav button[data-page="projects"]').click();
+  await page.locator('#page-projects [data-add="project"]').click();
+  await page.locator('#modalFields [name="name"]').fill("E2E Project Workspace");
+  await page.locator('#modalFields [name="status"]').selectOption({ label: "In progress" });
+  await page.locator('#modalFields [name="outcome"]').fill("Verify integrated project workflows");
+  await page.locator('#modalFields [name="nextAction"]').fill("Complete project smoke checks");
+  await page.locator('#recordForm button[type="submit"]').click();
+  await page.locator("#modalBack").waitFor({ state: "hidden" });
+  assert.match(await page.locator("#projectWorkspace").innerText(), /E2E Project Workspace/);
+
+  await page.locator('#projectWorkspace [data-add-project-task]').first().click();
+  await page.locator('#modalFields [name="title"]').fill("E2E Linked Project Task");
+  await page.locator('#modalFields [name="category"]').selectOption({ label: "Quick Win" });
+  await page.locator('#modalFields [name="priority"]').selectOption({ label: "High" });
+  await page.locator('#modalFields [name="nextAction"]').fill("Verify project-task relationship");
+  assert.equal(await page.locator('#modalFields [name="projectId"]').inputValue(), await page.locator('#projectWorkspace [data-add-project-task]').first().getAttribute("data-add-project-task"));
+  await page.locator('#recordForm button[type="submit"]').click();
+  await page.locator("#modalBack").waitFor({ state: "hidden" });
+  assert.match(await page.locator("#projectWorkspace").innerText(), /E2E Linked Project Task/);
+
+  const projectUpload = page.locator('#projectWorkspace [data-project-upload]').first();
+  await projectUpload.setInputFiles({ name: "northstar-project-e2e.txt", mimeType: "text/plain", buffer: Buffer.from("Northstar project binary round-trip fixture.") });
+  await page.getByText("northstar-project-e2e", { exact: true }).waitFor();
+  const projectDownloadPromise = page.waitForEvent("download");
+  await page.locator('#projectWorkspace [data-project-download]').first().click();
+  const projectDownload = await projectDownloadPromise;
+  assert.equal(projectDownload.suggestedFilename(), "northstar-project-e2e.txt");
+  assert.equal(readFileSync(await projectDownload.path(), "utf8"), "Northstar project binary round-trip fixture.");
+
+  // Money Control 2.0: savings target/contribution and emergency-fund persistence.
+  await page.locator('#nav button[data-page="money"]').click();
+  await page.locator("#monthlySavingsTarget").fill("1000");
+  await page.locator("#saveMonthlySavingsTarget").click();
+  assert.equal(await page.locator("#monthlySavingsTarget").inputValue(), "1000");
+  await page.locator("#monthlySavingsContribution").fill("250");
+  await page.locator("#addMonthlySavingsContribution").click();
+  assert.match(await page.locator("#monthlySavingsActual").innerText(), /250/);
+  await page.locator("#emergencyFundTarget").fill("5000");
+  await page.locator("#emergencyFundBalance").fill("1500");
+  await page.locator("#saveEmergencyFund").click();
+  assert.match(await page.locator("#emergencyFundCurrent").innerText(), /1,?500/);
+
+  // Bank-alert parser must create a review item, not a ledger transaction, until explicit approval.
+  const bankAlertFixture = "Bank alert: PKR 1,250 debited to TEST SHOP on 08/11/2026. Reference: ABCDEFGH1234";
+  await page.locator("#bankAlertText").fill(bankAlertFixture);
+  await page.locator("#parseBankAlert").click();
+  await page.getByText("Pending review created. This has NOT been added to your ledger.", { exact: true }).waitFor();
+  assert.doesNotMatch(await page.locator("#moneyRows").innerText(), /Bank transfer debit/);
+  page.once("dialog", dialog => dialog.accept());
+  await page.locator("#bankAlertReviewList [data-approve-bank-alert]").first().click();
+  await page.getByText("Bank transfer debit", { exact: false }).waitFor();
+  assert.match(await page.locator("#moneyRows").innerText(), /Bank transfer debit/);
+  assert.match(await page.locator("#moneySafe").innerText(), /1,?250/);
+  await page.locator("#bankAlertText").fill(bankAlertFixture);
+  await page.locator("#parseBankAlert").click();
+  await page.getByText("Possible duplicate found in the ledger. No review item was added.", { exact: true }).waitFor();
+
+  // PF reader accepts a reconciled synthetic JSON fixture, creates a portfolio record, and blocks re-upload.
+  const pfFixture = {
+    type: "northstar_pf_investment_record",
+    record: {
+      fundName: "Meezan Cash Fund", fundType: "Money Market", assetAllocation: "Money Market",
+      statementDate: "2026-11-09", openingUnitBalance: 100, closingUnitBalance: 120,
+      closingNav: 10.5, closingInvestmentValue: 1260, totalPurchases: 200, totalWithdrawals: 0,
+      transactions: [
+        { date: "2026-10-01", amount: 50, units: 5, nav: 10, unitBalanceAfter: 105 },
+        { date: "2026-10-02", amount: 50, units: 5, nav: 10, unitBalanceAfter: 110 },
+        { date: "2026-10-03", amount: 50, units: 5, nav: 10, unitBalanceAfter: 115 },
+        { date: "2026-10-04", amount: 50, units: 5, nav: 10, unitBalanceAfter: 120 }
+      ]
+    }
+  };
+  const pfFile = { name: "northstar-pf-e2e.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(pfFixture)) };
+  await page.locator("#pfStatementFile").setInputFiles(pfFile);
+  await page.locator("#uploadPfStatement").click();
+  await page.getByText("Added to Investment & Provident Fund Portfolio.", { exact: false }).waitFor();
+  assert.match(await page.locator("#pfInvestmentList").innerText(), /Meezan Cash Fund/);
+  assert.match(await page.locator("#pfInvestmentList").innerText(), /2026-11-09/);
+  await page.locator("#pfStatementFile").setInputFiles(pfFile);
+  await page.locator("#uploadPfStatement").click();
+  await page.getByText("Duplicate upload blocked.", { exact: false }).waitFor();
+
+  // Workspace records remain available after a reload.
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator("#page-overview").waitFor({ state: "visible" });
+  await page.locator('#nav button[data-page="projects"]').click();
+  assert.match(await page.locator("#projectWorkspace").innerText(), /E2E Project Workspace/);
+  assert.match(await page.locator("#projectWorkspace").innerText(), /E2E Linked Project Task/);
+  await page.locator('#nav button[data-page="money"]').click();
+  assert.equal(await page.locator("#monthlySavingsTarget").inputValue(), "1000");
+  assert.match(await page.locator("#pfInvestmentList").innerText(), /Meezan Cash Fund/);
+
   // Export is a real download action.
   const exportPromise = page.waitForEvent("download");
   await page.locator("#exportTop").click();
