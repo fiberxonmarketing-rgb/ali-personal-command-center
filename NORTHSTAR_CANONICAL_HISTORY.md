@@ -55,7 +55,7 @@ Closed PRs #1–20 and #29 are historical records. Merged fixes are part of the 
 | `https://northstar-personal-command-center-6b7i6aau9.vercel.app/` | Commit `3671ca03...` | Previous preview; mobile overflow test failed at 390px; superseded by compact-header fix |
 | `https://northstar-personal-command-center-j90jnsrui.vercel.app/` | Commit `91c40042...` | Previous exact-SHA preview; superseded by latest regression-tested build |
 
-**Current PR #35 preview:** `https://northstar-personal-command-center-f05aexsks.vercel.app/` — Vercel READY, exact Git SHA `c33002aa0d774c8e5966c4acec9ea358f417e490`. This is a preview, not production.
+**Current PR #35 preview:** `https://northstar-personal-command-center-pq25tllud.vercel.app/` — Vercel READY, exact Git SHA `a678d85532f877078506b3efb1ee122237d1c754`. This is a preview, not production.
 
 ## Verified current code changes on PR #35
 
@@ -64,18 +64,23 @@ Closed PRs #1–20 and #29 are historical records. Merged fixes are part of the 
 - Added optional task-to-course and task-to-project relationships plus due date.
 - Applied Pearl Ivory (#F9F6EE), black and muted champagne-gold (#C8A96A) palette tokens.
 - Added navigation regression coverage for the Admin / Supervisor page.
+- Added optional Personal Discipline check-ins (0–100 self-rating, date, metric and note) with optional task/course/project references; records support create, edit and delete.
+- Added a capped 500-event local System Log for task, transaction, job, scholarship, course, project, course-resource and discipline changes; task completion/reopening is logged.
+- Added reverse indicators so linked discipline check-ins and activity counts appear on task, course and project views. These references are local IDs, not cross-device sync.
 - Added Course Resource Hub CRUD for course-linked direct URLs, Markdown notes, attached files (including PDF/syllabus), and resource edit/delete; attached files are also recorded in the shared Document Library and complete backup path.
 - Mobile header compact-control fix passed the 390px no-horizontal-overflow Playwright assertion.
 - Admin navigation, task/course linkage, persisted manual priority override, modal initial focus, Shift+Tab/Tab wrapping, Escape dismissal and trigger focus restoration passed the latest Playwright run.
-- Latest smoke workflow: PASS. Latest regression workflow: PASS (`42700394113`).
+- Last verified passing smoke/regression workflow on the prior application commit `35f5060d16f496de90959ba2cdea352e0b2102cc`: smoke `42700640890`, regression `42700641146`.
+- New discipline/system-log browser tests were added on commit `a678d85532f877078506b3efb1ee122237d1c754`; no Actions run has been returned for that head yet. Do not claim the new tests passed until a run is recorded.
+- Latest app preview for `a678d855...`: Vercel READY at `https://northstar-personal-command-center-pq25tllud.vercel.app/`.
 
 ## Explicitly incomplete acceptance criteria
 
-- Full two-way synchronization among tasks, courses, projects, discipline metrics and system logs.
+- Full two-way synchronization among tasks, courses, projects, discipline metrics and system logs remains incomplete; current links are optional local references with reverse counts.
 - Advanced course video embedding inside the resource hub and a syllabus-specific module checklist still need verification; the current course YouTube player and lesson-count progress remain available.
 - Project-type-specific tender, bidding and agency command views.
 - Full WAI-ARIA modal conformance across every modal, including focus trap, initial focus, Escape and focus restoration.
-- Centralized durable system log and auditable override history.
+- System log is now centralized within the browser workspace, but it is not cloud-durable, does not yet capture every possible module action, and manual priority override changes are not yet separately audited.
 - Cloud database synchronization and ClickUp task reconciliation; localStorage/IndexedDB is not cloud sync.
 - Layout execution <=13ms and zero layout thrashing measurement; repository search found no recorded benchmark or test proving this threshold. Preserve the compositor-only opacity/transform modal transitions introduced by commit `673d00920c2991d7921834c1dbf09df9695b5f0c` until a measured replacement is validated.
 - Full CRUD and persistence regression across all modules and data restore paths.
