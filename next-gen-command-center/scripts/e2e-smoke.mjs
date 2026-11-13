@@ -171,7 +171,17 @@ try {
   assert.match(await page.locator("#disciplineList").innerText(), /E2E Course/);
   assert.match(await page.locator("#disciplineList").innerText(), /E2E Project Workspace/);
   assert.match(await page.locator("#systemLogList").innerText(), /Created task/);
+  assert.match(await page.locator("#systemLogList").innerText(), /Created course/);
+  assert.match(await page.locator("#systemLogList").innerText(), /Created project/);
   assert.match(await page.locator("#systemLogList").innerText(), /Created discipline check-in/);
+  await page.locator('#nav button[data-page="today"]').click();
+  assert.match(await page.locator("#taskList .listrow").filter({ hasText: "E2E Linked Project Task" }).innerText(), /1 discipline check-in/);
+  await page.locator('#nav button[data-page="learning"]').click();
+  assert.match(await page.locator("#projectCards").innerText(), /E2E Project Workspace/);
+  assert.match(await page.locator(".learning-course-card").filter({ hasText: "E2E Course" }).innerText(), /1 discipline check-in/);
+  await page.locator('#nav button[data-page="projects"]').click();
+  assert.match(await page.locator("#projectCards").innerText(), /1 discipline check-in/);
+  await page.locator('#nav button[data-page="admin"]').click();
   await page.locator("#disciplineList [data-edit-discipline]").first().click();
   await page.locator("#disciplineScore").fill("90");
   await page.locator("#disciplineSave").click();
