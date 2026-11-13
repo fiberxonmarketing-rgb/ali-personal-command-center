@@ -94,7 +94,9 @@ try {
   await page.locator('#modalFields [name="priority"]').selectOption({ label: "High" });
   await page.locator('#modalFields [name="nextAction"]').fill("Verify the create flow");
   await page.locator('#recordForm button[type="submit"]').click();
-  await page.locator("#modalBack").waitFor({ state: "hidden" });
+  await page.waitForTimeout(250);
+  const taskSubmitDiagnostics = await page.evaluate(() => ({ valid: document.getElementById("recordForm").checkValidity(), invalid: [...document.querySelectorAll("#recordForm :invalid")].map(el => ({ name: el.name, value: el.value, type: el.type, message: el.validationMessage })), toast: document.getElementById("toast").innerText, modalOpen: document.getElementById("modalBack").classList.contains("open"), taskCount: JSON.parse(localStorage.getItem("northstar-command-center-v1") || "{}").tasks?.length || 0 }));
+  assert.equal(await page.locator("#modalBack").evaluate(el => el.classList.contains("open")), false, "task save did not close modal: " + JSON.stringify(taskSubmitDiagnostics) + " · page errors: " + pageErrors.join(" | "));
   await page.locator("#page-today").waitFor({ state: "visible" });
   assert.match(await page.locator("#taskList").innerText(), /E2E smoke task/);
 
