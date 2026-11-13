@@ -156,6 +156,31 @@ try {
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("northstar-command-center-v1")).priorityOverrides[
     document.querySelector("[data-priority-override]")?.dataset.priorityOverride
   ]), "90");
+
+  // Discipline check-ins link across task, course and project; system log records CRUD.
+  assert.notEqual(await page.locator("#disciplineDate").inputValue(), "");
+  await page.locator("#disciplineMetric").selectOption("Learning");
+  await page.locator("#disciplineScore").fill("85");
+  await page.locator("#disciplineTask").selectOption({ label: "E2E Linked Project Task" });
+  await page.locator("#disciplineCourse").selectOption({ label: "E2E Course" });
+  await page.locator("#disciplineProject").selectOption({ label: "E2E Project Workspace" });
+  await page.locator("#disciplineNote").fill("Synthetic E2E discipline entry");
+  await page.locator("#disciplineSave").click();
+  await page.locator("#disciplineList").getByText("Learning · 85/100", { exact: true }).waitFor();
+  assert.match(await page.locator("#disciplineList").innerText(), /E2E Linked Project Task/);
+  assert.match(await page.locator("#disciplineList").innerText(), /E2E Course/);
+  assert.match(await page.locator("#disciplineList").innerText(), /E2E Project Workspace/);
+  assert.match(await page.locator("#systemLogList").innerText(), /Created task/);
+  assert.match(await page.locator("#systemLogList").innerText(), /Created discipline check-in/);
+  await page.locator("#disciplineList [data-edit-discipline]").first().click();
+  await page.locator("#disciplineScore").fill("90");
+  await page.locator("#disciplineSave").click();
+  await page.locator("#disciplineList").getByText("Learning · 90/100", { exact: true }).waitFor();
+  page.once("dialog", dialog => dialog.accept());
+  await page.locator("#disciplineList [data-delete-discipline]").first().click();
+  await page.locator("#disciplineList").getByText("No check-ins yet.", { exact: false }).waitFor();
+  assert.match(await page.locator("#systemLogList").innerText(), /Deleted discipline check-in/);
+
   await page.locator('#nav button[data-page="today"]').click();
 
   // Search opens the matching record and the career modal saves a contact.
