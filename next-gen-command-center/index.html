@@ -405,7 +405,7 @@ function parseJobPostImageText(raw,fileName){
  if(!company&&/(?:oil\s*&\s*gas\s+regulatory\s+authority|اوگرا|آئل اینڈ گیس ریگولیٹری اتھارٹی)/i.test(joined))company='Oil & Gas Regulatory Authority (OGRA)';
  const roleDefs=[
   [/سینئر\s*اسسٹنٹ|سینئر\s*اسسٹنٹ/,'Senior Assistant (Urdu post: سینئر اسسٹنٹ)'],
-  [/اسسٹنٹ(?!\s*ڈائریکٹر)/,'Assistant (Urdu post: اسسٹنٹ)'],
+  [/اسسٹنٹ/,'Assistant (Urdu post: اسسٹنٹ)'],
   [/ڈرائیور/,'Driver (Urdu post: ڈرائیور)'],
   [/آفس\s*اٹینڈنٹ|دفتر\s*کا\s*ملازم/,'Office Attendant (Urdu post: آفس اٹینڈنٹ)'],
   [/کلرک/,'Clerk (Urdu post: کلرک)'],
@@ -417,7 +417,7 @@ function parseJobPostImageText(raw,fileName){
  ];
  const roles=[];
  for(const [re,label] of roleDefs){
-  const line=lines.find(x=>re.test(x));
+  const line=lines.find(x=>re.test(x)&&!(label.startsWith('Assistant')&&/سینئر\s*اسسٹنٹ/.test(x)));
   if(line&&!roles.some(x=>x.role===label)){
    const row=digits(line),countMatch=row.match(/(\d{1,3})\s*(?:آسامیاں|آسامی|posts?|vacancies)/i);
    roles.push({role:label,seats:countMatch?Number(countMatch[1]):null,rowText:line});
@@ -433,8 +433,10 @@ function parseJobPostImageText(raw,fileName){
  let deadline='';
  const dateMatch=normalized.match(/(?:deadline|last\s*date|apply\s*before|closing\s*date|applications?\s*close|submit\s*by|آخری\s*تاریخ|درخواستیں?\s*جمع\s*کرانے)[^\d]{0,40}(\d{1,2})[/. -](\d{1,2})[/. -](20\d{2})/i)||normalized.match(/\b(\d{1,2})[/. -](\d{1,2})[/. -](20\d{2})\b/);
  if(dateMatch){const day=+dateMatch[1],month=+dateMatch[2],year=+dateMatch[3];if(day<=31&&month<=12)deadline=year+'-'+String(month).padStart(2,'0')+'-'+String(day).padStart(2,'0')}
- const ageMatch=normalized.match(/(\d{1,2})\s*(?:سال|years?\s*old|years?)/i);
- const experienceMatch=normalized.match(/(\d{1,2})\s*(?:سال\s*(?:کا\s*)?تجربہ|years?\s*(?:of\s*)?experience)/i);
+ const ageLine=lines.find(x=>/(?:زیادہ سے زیادہ عمر|عمر کی حد|maximum age|max\.? age|age limit)/i.test(x));
+ const ageMatch=ageLine?digits(ageLine).match(/(\d{1,2})\s*(?:سال|years?)/i):null;
+ const experienceLine=lines.find(x=>/(?:تجربہ|required experience|experience required)/i.test(x));
+ const experienceMatch=experienceLine?digits(experienceLine).match(/(\d{1,2})\s*(?:سال|years?)/i):null;
  return {roles,company:company.slice(0,120),email,phone,applyUrl,deadline,maxAge:ageMatch?Number(ageMatch[1]):null,experience:experienceMatch?Number(experienceMatch[1]):null,sourceImage:fileName,sourceText:joined.slice(0,5000)};
 }
 async function scanJobPostImages(){
