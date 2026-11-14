@@ -24,6 +24,10 @@ await page.route("https://cdn.jsdelivr.net/**", route => route.fulfill({
     utils: { sheet_to_csv: () => "Employee contribution PKR 5,000\\nEmployer contribution PKR 2,000\\nClosing balance PKR 7,000" }
   };`
 }));
+await page.route("https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js", route => route.fulfill({
+  status: 200, contentType: "application/javascript",
+  body: `window.Tesseract = { recognize: async file => ({ data: { text: file.name.includes("second") ? "Position: Office Assistant\\nCompany: Example Services\\nEmail: careers@example.org\\nPhone: +92 300 1234567\\nApply: https://example.org/jobs/office\\nDeadline: 2026-12-20" : "Position: Customer Support Representative\\nCompany: Northstar Support Ltd\\nEmail: hiring@example.com\\nPhone: +92 321 1234567\\nApply: https://example.com/jobs/csr\\nDeadline: 2026-12-15" } }) };`
+}));
 await page.route("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/**", route => route.fulfill({
   status: 200, contentType: "application/javascript", body: `window.pdfjsLib = {
     GlobalWorkerOptions: {},
@@ -100,6 +104,21 @@ try {
   await page.locator("#page-today").waitFor({ state: "visible" });
   assert.match(await page.locator("#taskList").innerText(), /E2E smoke task/);
 
+  // Multi-image job post reader OCRs several images and skips byte-identical duplicates.
+  await page.locator('#nav button[data-page="career"]').click();
+  await page.locator("#jobPostImages").setInputFiles([
+    { name: "job-post-a.png", mimeType: "image/png", buffer: Buffer.from("same-image-fixture") },
+    { name: "job-post-copy.jpg", mimeType: "image/jpeg", buffer: Buffer.from("same-image-fixture") },
+    { name: "job-post-second.png", mimeType: "image/png", buffer: Buffer.from("different-image-fixture") }
+  ]);
+  await page.locator("#scanJobPostImages").click();
+  await page.locator("#jobImageStatus").filter({ hasText: "2 added, 1 duplicates skipped" }).waitFor();
+  assert.equal(await page.locator("#jobRows tr").count(), 2, "job image reader did not add two unique job posts");
+  assert.match(await page.locator("#jobRows").innerText(), /Customer Support Representative/);
+  assert.match(await page.locator("#jobRows").innerText(), /Office Assistant/);
+  assert.match(await page.locator("#jobRows").innerText(), /hiring@example.com/);
+  assert.match(await page.locator("#jobImageResults").innerText(), /duplicate image in this batch/);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("northstar-command-center-v1")).jobs.length), 2);
   // Course linkage and the Supervisor's manual priority override stay in the same persisted workspace.
   await page.locator('#nav button[data-page="learning"]').click();
   const addCourseButton = page.locator('#page-learning [data-add="course"]');
