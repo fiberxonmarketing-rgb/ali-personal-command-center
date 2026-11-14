@@ -441,17 +441,17 @@ async function scanJobPostImages(){
    status.textContent='Reading image '+(i+1)+' of '+files.length+': '+file.name;
    const ocr=await Tesseract.recognize(file,'eng'),parsed=parseJobPostImageText(ocr.data.text||'',file.name);
    if(!parsed.role){unreadable.push(file.name+' — could not confidently detect a job title; not added');continue}
-   const record={id:id(),role:parsed.role,company:parsed.company||'Company not detected',email:parsed.email,phone:parsed.phone,applyUrl:parsed.applyUrl,deadline:parsed.deadline,status:'Researching',source:'Image OCR',sourceImage:file.name,sourceImageHash:hash,sourceText:parsed.sourceText,added:todayISO()};
+   const record={id:id(),role:parsed.role,company:parsed.company||'Company not detected',email:parsed.email,phone:parsed.phone,applyUrl:parsed.applyUrl,deadline:parsed.deadline,status:'Researching',source:'Image OCR',sourceImage:file.name,sourceImageHash:hash,added:todayISO()};
    if(duplicateMatches('jobs',record).length){skipped.push(file.name+' — matching job already exists ('+record.role+')');continue}
    if(added.some(x=>duplicateMatches('jobs',record).some(d=>d.id===x.id))||added.some(x=>((x.applyUrl&&x.applyUrl===record.applyUrl)||(x.email&&x.email.toLowerCase()===record.email.toLowerCase())||(x.role.toLowerCase()===record.role.toLowerCase()&&x.company.toLowerCase()===record.company.toLowerCase())))){skipped.push(file.name+' — duplicate job within this batch');continue}
    added.push(record)
   }
   state.jobs=state.jobs||[];state.jobs.unshift(...added);
+  if(added.length)addSystemLog('Imported '+added.length+' job(s) from images','jobs','',added.map(x=>x.role).join(', ').slice(0,200));
   if(added.length&&!save()){state=previous;results.textContent='Could not save the extracted jobs. No new job records were retained.';return}
   renderJobs();
   results.innerHTML=(added.length?'<div class="notice">'+added.length+' job(s) added to Career Pipeline.</div>'+added.map(j=>'<div class="listrow"><div><div class="listtitle">'+esc(j.role)+' · '+esc(j.company)+'</div><div class="listdesc">'+esc(j.sourceImage)+' · '+esc([j.email,j.phone,j.deadline].filter(Boolean).join(' · ')||'Review missing details')+'</div></div></div>').join(''):'')+(skipped.length?'<div class="listdesc">Duplicates skipped: '+skipped.map(esc).join('; ')+'</div>':'')+(unreadable.length?'<div class="listdesc">Not added: '+unreadable.map(esc).join('; ')+'</div>':'');
   status.textContent='Scan complete: '+added.length+' added, '+skipped.length+' duplicates skipped, '+unreadable.length+' unreadable.';
-  if(added.length)addSystemLog('Imported '+added.length+' job(s) from images','jobs','',added.map(x=>x.role).join(', ').slice(0,200));
   input.value='';
  }catch(e){state=previous;status.textContent='Image scan failed: '+(e.message||'OCR error')+'. Existing jobs were not changed.';console.error('Northstar job image OCR failed',e)}
  finally{if(button)button.disabled=false}
