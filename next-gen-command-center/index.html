@@ -426,6 +426,11 @@ function parseJobPostImageText(raw,fileName){
   [/(?:content\s+writer|copywriter)/i,'Content Writer']
  ];
  if(!roles.length){const match=designedTitlePatterns.find(([re])=>re.test(flattened));if(match)roles.push({role:match[1],seats:null,rowText:''})}
+ if(!roles.length){
+  const digitalContent=/digital\s+content/.test(flattened),newsStory=/(trending\s+news|news\s+topics|news-savvy|news\s+savvy)/.test(flattened),shortVideo=/(short.?form\s+videos|engaging\s+reels|reels)/.test(flattened),scripts=/(monologue\s+scripts|scriptwriting|storytelling\s+angles)/.test(flattened);
+  if(digitalContent&&newsStory&&(shortVideo||scripts))roles.push({role:'Digital Content Producer & Strategist',seats:null,rowText:'Title inferred from matching digital-content, news-story and video/script responsibilities; verify against original poster.'});
+ }
+
  let title='';
  const explicit=pick([/(?:job\s*title|position|designation|role|vacancy|hiring\s+for)\s*[:\-–]\s*(.+)/i,/(?:we are hiring|opening for|looking for)\s*[:\-–]?\s*(.+)/i]);
  if(explicit)title=explicit;
@@ -462,13 +467,34 @@ async function scanJobPostImages(){
    if(hash)seenHashes.add(hash);
    if(hash&&(state.jobs||[]).some(j=>j.sourceImageHash===hash)){skipped.push(file.name+' — already imported');continue}
    status.textContent='Reading layout-aware English + Urdu text '+(i+1)+' of '+files.length+': '+file.name;
-   let ocr=await Tesseract.recognize(file,'eng+urd'),parsed=parseJobPostImageText(ocr.data.text||'',file.name);
-   if(!parsed.roles.length){
-    const englishRetry=await Tesseract.recognize(file,'eng');
-    const retryParsed=parseJobPostImageText(englishRetry.data.text||'',file.name);
-    if(retryParsed.roles.length){ocr=englishRetry;parsed=retryParsed;parsed.ocrRetry='English-only retry'}
-    else{const preview=(englishRetry.data.text||ocr.data.text||'').replace(/\s+/g,' ').trim().slice(0,900);unreadable.push({file:file.name,reason:'No reliable job title found; no record was saved (to avoid importing OCR noise)',preview});continue}
+   const attempts=[];
+   const runOcr=async(image,langs,opts={})=>{const result=await Tesseract.recognize(image,langs,opts);const text=String(result.data.text||'');const parsed=parseJobPostImageText(text,file.name);attempts.push({text,parsed,confidence:parsed.confidence||0,lang:langs,mode:opts.tessedit_pageseg_mode||'default'});return {result,parsed,text}};
+   let best=await runOcr(file,'eng+urd');
+   if(!best.parsed.roles.length)await runOcr(file,'eng');
+   if(!attempts.some(x=>x.parsed.roles.length)){
+    for(const mode of [6,11,3]){
+     await runOcr(file,'eng+urd',{tessedit_pageseg_mode:mode,preserve_interword_spaces:'1'});
+     if(attempts.some(x=>x.parsed.roles.length))break;
+    }
    }
+   if(!attempts.some(x=>x.parsed.roles.length)){
+    try{
+     const bitmap=await createImageBitmap(file),canvas=document.createElement('canvas'),scale=Math.max(2,Math.min(3,1800/Math.max(bitmap.width,bitmap.height)));
+     canvas.width=Math.round(bitmap.width*scale);canvas.height=Math.round(bitmap.height*scale);
+     const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+     const pixels=ctx.getImageData(0,0,canvas.width,canvas.height),d=pixels.data;
+     for(let k=0;k<d.length;k+=4){const y=.299*d[k]+.587*d[k+1]+.114*d[k+2],v=y>165?255:y<105?0:y;d[k]=d[k+1]=d[k+2]=v}
+     ctx.putImageData(pixels,0,0);bitmap.close();
+     await runOcr(canvas,'eng',{tessedit_pageseg_mode:11,preserve_interword_spaces:'1'});
+     if(!attempts.some(x=>x.parsed.roles.length))await runOcr(canvas,'eng+urd',{tessedit_pageseg_mode:6,preserve_interword_spaces:'1'});
+    }catch(preprocessError){console.warn('Poster preprocessing fallback unavailable',preprocessError)}
+   }
+   const winner=attempts.filter(x=>x.parsed.roles.length).sort((x,y)=>y.confidence-x.confidence)[0];
+   if(!winner){
+    const bestText=attempts.sort((x,y)=>y.text.length-x.text.length)[0]?.text||'';
+    unreadable.push({file:file.name,reason:'No reliable job title found after bilingual, English, layout and enhanced-image OCR; no record was saved',preview:bestText.replace(/\s+/g,' ').trim().slice(0,1200)});continue;
+   }
+   const parsed=winner.parsed;parsed.ocrRetry=winner.lang+' / '+winner.mode;
    for(const item of parsed.roles){
     const record={id:id(),role:item.role,company:parsed.company||'Company not detected',email:parsed.email,phone:parsed.phone,applyUrl:parsed.applyUrl,deadline:parsed.deadline,status:'Researching',source:'Image OCR (English + Urdu)',sourceImage:file.name,sourceImageHash:hash,added:todayISO(),vacancies:item.seats,maxAge:parsed.maxAge,experienceYears:parsed.experience,education:parsed.education,location:parsed.location,salary:parsed.salary,responsibilities:parsed.responsibilities,requiredSkills:parsed.requiredSkills,qualificationNotes:item.rowText||''};
     const sameBatch=added.some(x=>(x.applyUrl&&x.applyUrl===record.applyUrl)||(x.email&&record.email&&x.email.toLowerCase()===record.email.toLowerCase()&&x.role.toLowerCase()===record.role.toLowerCase())||(x.role.toLowerCase()===record.role.toLowerCase()&&x.company.toLowerCase()===record.company.toLowerCase()));
