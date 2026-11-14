@@ -26,7 +26,7 @@ await page.route("https://cdn.jsdelivr.net/**", route => route.fulfill({
 }));
 await page.route("https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js", route => route.fulfill({
   status: 200, contentType: "application/javascript",
-  body: `window.Tesseract = { recognize: async file => ({ data: { text: file.name.includes("second") ? "Position: Office Assistant\\nCompany: Example Services\\nEmail: careers@example.org\\nPhone: +92 300 1234567\\nApply: https://example.org/jobs/office\\nDeadline: 2026-12-20" : "Position: Customer Support Representative\\nCompany: Northstar Support Ltd\\nEmail: hiring@example.com\\nPhone: +92 321 1234567\\nApply: https://example.com/jobs/csr\\nDeadline: 2026-12-15" } }) };`
+  body: `window.Tesseract = { recognize: async file => ({ data: { text: file.name.includes("urdu") ? "آئل اینڈ گیس ریگولیٹری اتھارٹی\\nسینئر اسسٹنٹ (S-4) 02 آسامیاں\\nاسسٹنٹ (S-3) 02 آسامیاں\\nڈرائیور (S-2) 01 آسامی\\nآفس اٹینڈنٹ (S-1) 01 آسامی\\nزیادہ سے زیادہ عمر 35 سال\\nدرخواستیں جمع کرانے کی آخری تاریخ 08-11-2026\\nwww.ogra.org.pk" : file.name.includes("second") ? "Position: Office Assistant\\nCompany: Example Services\\nEmail: careers@example.org\\nPhone: +92 300 1234567\\nApply: https://example.org/jobs/office\\nDeadline: 2026-12-20" : "Position: Customer Support Representative\\nCompany: Northstar Support Ltd\\nEmail: hiring@example.com\\nPhone: +92 321 1234567\\nApply: https://example.com/jobs/csr\\nDeadline: 2026-12-15" } }) };`
 }));
 await page.route("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/**", route => route.fulfill({
   status: 200, contentType: "application/javascript", body: `window.pdfjsLib = {
@@ -119,6 +119,17 @@ try {
   assert.match(await page.locator("#jobRows").innerText(), /hiring@example.com/);
   assert.match(await page.locator("#jobImageResults").innerText(), /duplicate image in this batch/);
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("northstar-command-center-v1")).jobs.length), 2);
+  // Urdu government vacancy tables should create one job per detected role.
+  await page.locator("#jobPostImages").setInputFiles([
+    { name: "ogra-urdu-poster.png", mimeType: "image/png", buffer: Buffer.from("urdu-poster-fixture") }
+  ]);
+  await page.locator("#scanJobPostImages").click();
+  await page.locator("#jobImageStatus").filter({ hasText: "4 added" }).waitFor();
+  assert.match(await page.locator("#jobRows").innerText(), /Senior Assistant/);
+  assert.match(await page.locator("#jobRows").innerText(), /Assistant \(Urdu post/);
+  assert.match(await page.locator("#jobRows").innerText(), /Driver/);
+  assert.match(await page.locator("#jobRows").innerText(), /Office Attendant/);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("northstar-command-center-v1")).jobs.length), 6);
   // Course linkage and the Supervisor's manual priority override stay in the same persisted workspace.
   await page.locator('#nav button[data-page="learning"]').click();
   const addCourseButton = page.locator('#page-learning [data-add="course"]');
