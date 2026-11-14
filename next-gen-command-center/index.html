@@ -416,14 +416,23 @@ function parseJobPostImageText(raw,fileName){
  const titleStop=sectionIndex([/key\s*responsibilities/i,/required\s*skills/i,/skills?\s*&\s*experience/i,/job\s*description/i,/requirements/i,/what\s*you.?ll\s*do/i,/ذمہ\s*داریاں/]);
  const titleLines=lines.slice(0,Math.min(titleStop,32)).filter(x=>x.length>=3&&x.length<=70&&!titleNoise.test(x)&&!/@|https?:|www\.|^\+?\d/.test(x)&&!/(?:we are looking|we're looking|looking for|creative,|professional to|we seek)/i.test(x));
  const professionWords=/(producer|strategist|manager|officer|engineer|developer|designer|editor|journalist|analyst|coordinator|executive|specialist|assistant|consultant|teacher|nurse|technician|supervisor|accountant|representative|intern|director|lead|content|marketing|sales|anchor|host|writer|photographer|videographer|social\s*media|محکمہ|اسسٹنٹ|افسر|مینیجر)/i;
+ const flattened=lower.replace(/[|•·▪◦_]+/g,' ').replace(/\s+/g,' ').trim();
+ const designedTitlePatterns=[
+  [/(?:digital\s+content\s+producer\s*(?:&|and)\s*strategist|digital\s+content\s+producer|content\s+producer\s*(?:&|and)\s*strategist)/i,'Digital Content Producer & Strategist'],
+  [/(?:social\s+media\s+manager|social\s+media\s+strategist)/i,'Social Media Manager'],
+  [/(?:video\s+editor|video\s+producer)/i,'Video Editor'],
+  [/(?:graphic\s+designer|visual\s+designer)/i,'Graphic Designer'],
+  [/(?:news\s+anchor|news\s+presenter)/i,'News Anchor'],
+  [/(?:content\s+writer|copywriter)/i,'Content Writer']
+ ];
+ if(!roles.length){const match=designedTitlePatterns.find(([re])=>re.test(flattened));if(match)roles.push({role:match[1],seats:null,rowText:''})}
  let title='';
  const explicit=pick([/(?:job\s*title|position|designation|role|vacancy|hiring\s+for)\s*[:\-–]\s*(.+)/i,/(?:we are hiring|opening for|looking for)\s*[:\-–]?\s*(.+)/i]);
  if(explicit)title=explicit;
  if(!title&&!roles.length){
   const candidates=titleLines.filter(x=>professionWords.test(x));
   if(candidates.length){const first=candidates[0],idx=titleLines.indexOf(first);title=titleLines.slice(Math.max(0,idx-2),Math.min(titleLines.length,idx+3)).filter(x=>!titleNoise.test(x)&&x.length<=55&&!/(?:we are looking|we're looking|looking for|professional to|experience in|responsibilities|required skills)/i.test(x)).join(' ').replace(/\s*&\s*/g,' & ').trim()}
-  if(!title&&titleLines.length){const likely=titleLines.filter(x=>x.length<=48&&!/(?:we are looking|we're looking|looking for|creative|professional|experience|responsibilities|skills|develop|platforms|stories|videos|trending|social media)/i.test(x));title=likely.slice(0,4).join(' ').trim()}
-  if(title)roles.push({role:title.replace(/^[#*•\-–\d.)\s]+/,'').slice(0,100),seats:null,rowText:''});
+  if(title&&professionWords.test(title)&&title.split(/\\s+/).length<=8)roles.push({role:title.replace(/^[#*•\\-–\\d.)\\s]+/,'').slice(0,100),seats:null,rowText:''});
  }
  let deadline='';const dateMatch=normalized.match(/(?:deadline|last\s*date|apply\s*before|closing\s*date|applications?\s*close|submit\s*by|آخری\s*تاریخ|درخواستیں?\s*جمع\s*کرانے)[^\d]{0,40}(\d{1,2})[/. -](\d{1,2})[/. -](20\d{2})/i)||normalized.match(/\b(\d{1,2})[/. -](\d{1,2})[/. -](20\d{2})\b/);
  if(dateMatch){const day=+dateMatch[1],month=+dateMatch[2],year=+dateMatch[3];if(day<=31&&month<=12)deadline=year+'-'+String(month).padStart(2,'0')+'-'+String(day).padStart(2,'0')}
@@ -458,7 +467,7 @@ async function scanJobPostImages(){
     const englishRetry=await Tesseract.recognize(file,'eng');
     const retryParsed=parseJobPostImageText(englishRetry.data.text||'',file.name);
     if(retryParsed.roles.length){ocr=englishRetry;parsed=retryParsed;parsed.ocrRetry='English-only retry'}
-    else{const preview=(englishRetry.data.text||ocr.data.text||'').replace(/\s+/g,' ').trim().slice(0,900);unreadable.push({file:file.name,reason:'No confident job title after bilingual + English OCR',preview});continue}
+    else{const preview=(englishRetry.data.text||ocr.data.text||'').replace(/\s+/g,' ').trim().slice(0,900);unreadable.push({file:file.name,reason:'No reliable job title found; no record was saved (to avoid importing OCR noise)',preview});continue}
    }
    for(const item of parsed.roles){
     const record={id:id(),role:item.role,company:parsed.company||'Company not detected',email:parsed.email,phone:parsed.phone,applyUrl:parsed.applyUrl,deadline:parsed.deadline,status:'Researching',source:'Image OCR (English + Urdu)',sourceImage:file.name,sourceImageHash:hash,added:todayISO(),vacancies:item.seats,maxAge:parsed.maxAge,experienceYears:parsed.experience,education:parsed.education,location:parsed.location,salary:parsed.salary,responsibilities:parsed.responsibilities,requiredSkills:parsed.requiredSkills,qualificationNotes:item.rowText||''};
