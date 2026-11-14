@@ -26,7 +26,7 @@ await page.route("https://cdn.jsdelivr.net/**", route => route.fulfill({
 }));
 await page.route("https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js", route => route.fulfill({
   status: 200, contentType: "application/javascript",
-  body: `window.Tesseract = { recognize: async file => ({ data: { text: file.name.includes("urdu") ? "آئل اینڈ گیس ریگولیٹری اتھارٹی\\nسینئر اسسٹنٹ (S-4) 02 آسامیاں\\nاسسٹنٹ (S-3) 02 آسامیاں\\nڈرائیور (S-2) 01 آسامی\\nآفس اٹینڈنٹ (S-1) 01 آسامی\\nزیادہ سے زیادہ عمر 35 سال\\nدرخواستیں جمع کرانے کی آخری تاریخ 08-11-2026\\nwww.ogra.org.pk" : file.name.includes("second") ? "Position: Office Assistant\\nCompany: Example Services\\nEmail: careers@example.org\\nPhone: +92 300 1234567\\nApply: https://example.org/jobs/office\\nDeadline: 2026-12-20" : "Position: Customer Support Representative\\nCompany: Northstar Support Ltd\\nEmail: hiring@example.com\\nPhone: +92 321 1234567\\nApply: https://example.com/jobs/csr\\nDeadline: 2026-12-15" } }) };`
+  body: `window.Tesseract = { recognize: async file => ({ data: { text: file.name.includes("messy") ? "EXPRESS NEWS\\nWE\\u0027RE HIRING!\\nDigital Content\\nProducer\\n& Strategist\\nWe are looking for a creative, news-savvy professional to develop digital content strategies.\\nKey Responsibilities\\nDevelop a digital content strategy and content calendar for social media platforms.\\nIdentify trending news topics and develop strong storytelling angles.\\nRequired Skills & Experience\\nExperience in digital content production, journalism, or social media storytelling.\\nStrong news sense and scriptwriting skills, particularly in Urdu.\\nLocation: Karachi" : file.name.includes("urdu") ? "آئل اینڈ گیس ریگولیٹری اتھارٹی\\nسینئر اسسٹنٹ (S-4) 02 آسامیاں\\nاسسٹنٹ (S-3) 02 آسامیاں\\nڈرائیور (S-2) 01 آسامی\\nآفس اٹینڈنٹ (S-1) 01 آسامی\\nزیادہ سے زیادہ عمر 35 سال\\nدرخواستیں جمع کرانے کی آخری تاریخ 08-11-2026\\nwww.ogra.org.pk" : file.name.includes("second") ? "Position: Office Assistant\\nCompany: Example Services\\nEmail: careers@example.org\\nPhone: +92 300 1234567\\nApply: https://example.org/jobs/office\\nDeadline: 2026-12-20" : "Position: Customer Support Representative\\nCompany: Northstar Support Ltd\\nEmail: hiring@example.com\\nPhone: +92 321 1234567\\nApply: https://example.com/jobs/csr\\nDeadline: 2026-12-15" } }) };`
 }));
 await page.route("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/**", route => route.fulfill({
   status: 200, contentType: "application/javascript", body: `window.pdfjsLib = {
@@ -130,6 +130,19 @@ try {
   assert.match(await page.locator("#jobRows").innerText(), /Driver/);
   assert.match(await page.locator("#jobRows").innerText(), /Office Attendant/);
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("northstar-command-center-v1")).jobs.length), 6);
+  // Designed poster with split headline and section headings should be parsed as one role.
+  await page.locator("#jobPostImages").setInputFiles([
+    { name: "express-messy-poster.png", mimeType: "image/png", buffer: Buffer.from("messy-poster-fixture") }
+  ]);
+  await page.locator("#scanJobPostImages").click();
+  await page.locator("#jobImageStatus").filter({ hasText: "1 added" }).waitFor();
+  const messyJobs = await page.evaluate(() => JSON.parse(localStorage.getItem("northstar-command-center-v1")).jobs);
+  const messyJob = messyJobs.find(job => job.sourceImage === "express-messy-poster.png");
+  assert.match(messyJob.role, /Digital Content Producer & Strategist/);
+  assert.equal(messyJob.company, "EXPRESS NEWS");
+  assert.match(messyJob.responsibilities, /content calendar/);
+  assert.match(messyJob.requiredSkills, /scriptwriting skills/);
+  assert.equal(messyJob.location, "Karachi");
   // Course linkage and the Supervisor's manual priority override stay in the same persisted workspace.
   await page.locator('#nav button[data-page="learning"]').click();
   const addCourseButton = page.locator('#page-learning [data-add="course"]');
