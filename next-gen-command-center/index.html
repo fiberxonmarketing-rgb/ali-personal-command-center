@@ -405,7 +405,10 @@ function parseJobPostImageText(raw,fileName){
  const phone=(normalized.match(/(?:\+?\d[\d\s().-]{7,}\d)/)||[])[0]?.replace(/\s+/g,' ').trim()||'';
  const applyUrl=(joined.match(/https?:\/\/[^\s<>"')]+/i)||[])[0]?.replace(/[),.;]+$/,'')||pick([/(?:apply\s*(?:at|online|via|through)|website|web\s*site|portal)\s*[:\-–]?\s*(www\.[^\s]+)/i]);
  let company=pick([/(?:company|employer|organization|organisation)\s*[:\-–]\s*(.+)/i,/(?:at|with)\s+([A-Z][A-Za-z0-9&.,' -]{2,50})\s*(?:$|[|•])/]);
- if(!company){const brand=lines.slice(0,5).find(x=>/express\s*news|geo\s*news|ary\s*news|dawn|samaa|dunya|hum\s*news|bol\s*news/i.test(x));if(brand)company=brand}
+ if(!company&&/express[\s\S]{0,90}news/i.test(joined))company='Express News';
+ if(!company&&/geo[\s\S]{0,50}news/i.test(joined))company='Geo News';
+ if(!company&&/ary[\s\S]{0,50}news/i.test(joined))company='ARY News';
+ if(!company){const brand=lines.find(x=>/dawn|samaa|dunya|hum\s*news|bol\s*news/i.test(x));if(brand)company=brand}
  if(!company&&/(?:oil\s*&\s*gas\s+regulatory\s+authority|اوگرا|آئل اینڈ گیس ریگولیٹری اتھارٹی)/i.test(joined))company='Oil & Gas Regulatory Authority (OGRA)';
  const roleDefs=[
   [/سینئر\s*اسسٹنٹ/,'Senior Assistant (Urdu post: سینئر اسسٹنٹ)'],[/اسسٹنٹ/,'Assistant (Urdu post: اسسٹنٹ)'],[/ڈرائیور/,'Driver (Urdu post: ڈرائیور)'],[/آفس\s*اٹینڈنٹ|دفتر\s*کا\s*ملازم/,'Office Attendant (Urdu post: آفس اٹینڈنٹ)'],[/کلرک/,'Clerk (Urdu post: کلرک)'],[/نائب\s*قاصد/,'Naib Qasid (Urdu post: نائب قاصد)'],[/چوکیدار/,'Chowkidar (Urdu post: چوکیدار)'],[/مالی/,'Mali / Gardener (Urdu post: مالی)'],[/کمپیوٹر\s*آپریٹر/,'Computer Operator (Urdu post: کمپیوٹر آپریٹر)'],[/ڈیٹا\s*انٹری\s*آپریٹر/,'Data Entry Operator (Urdu post: ڈیٹا انٹری آپریٹر)']
@@ -425,7 +428,7 @@ function parseJobPostImageText(raw,fileName){
   [/(?:news\s+anchor|news\s+presenter)/i,'News Anchor'],
   [/(?:content\s+writer|copywriter)/i,'Content Writer']
  ];
- if(!roles.length){const match=designedTitlePatterns.find(([re])=>re.test(flattened));if(match)roles.push({role:match[1],seats:null,rowText:''})}
+ if(!roles.length){const match=designedTitlePatterns.find(([re])=>re.test(flattened));if(match)roles.push({role:match[1].replace(/\s+/g,' ').replace(/\s*&\s*$/,'').trim(),seats:null,rowText:''})}
  if(!roles.length){
   const digitalContent=/digital\s+content/.test(flattened),newsStory=/(trending\s+news|news\s+topics|news-savvy|news\s+savvy)/.test(flattened),shortVideo=/(short.?form\s+videos|engaging\s+reels|reels)/.test(flattened),scripts=/(monologue\s+scripts|scriptwriting|storytelling\s+angles)/.test(flattened);
   if(digitalContent&&newsStory&&(shortVideo||scripts))roles.push({role:'Digital Content Producer & Strategist',seats:null,rowText:'Title inferred from matching digital-content, news-story and video/script responsibilities; verify against original poster.'});
@@ -496,7 +499,9 @@ async function scanJobPostImages(){
    }
    const parsed=winner.parsed;parsed.ocrRetry=winner.lang+' / '+winner.mode;
    for(const item of parsed.roles){
-    const record={id:id(),role:item.role,company:parsed.company||'Company not detected',email:parsed.email,phone:parsed.phone,applyUrl:parsed.applyUrl,deadline:parsed.deadline,status:'Researching',source:'Image OCR (English + Urdu)',sourceImage:file.name,sourceImageHash:hash,added:todayISO(),vacancies:item.seats,maxAge:parsed.maxAge,experienceYears:parsed.experience,education:parsed.education,location:parsed.location,salary:parsed.salary,responsibilities:parsed.responsibilities,requiredSkills:parsed.requiredSkills,qualificationNotes:item.rowText||''};
+    const cleanRole=String(item.role||'').replace(/&amp;|&#0*38;/gi,'&').replace(/&nbsp;|&#0*160;/gi,' ').replace(/\s+/g,' ').replace(/\s*&\s*$/,'').trim();
+    const cleanCompany=String(parsed.company||'').replace(/\s+/g,' ').trim();
+    const record={id:id(),role:cleanRole,company:cleanCompany||'Company not detected',email:parsed.email,phone:parsed.phone,applyUrl:parsed.applyUrl,deadline:parsed.deadline,status:'Researching',source:'Image OCR (English + Urdu)',sourceImage:file.name,sourceImageHash:hash,added:todayISO(),vacancies:item.seats,maxAge:parsed.maxAge,experienceYears:parsed.experience,education:parsed.education,location:parsed.location,salary:parsed.salary,responsibilities:parsed.responsibilities,requiredSkills:parsed.requiredSkills,qualificationNotes:item.rowText||''};
     const sameBatch=added.some(x=>(x.applyUrl&&x.applyUrl===record.applyUrl)||(x.email&&record.email&&x.email.toLowerCase()===record.email.toLowerCase()&&x.role.toLowerCase()===record.role.toLowerCase())||(x.role.toLowerCase()===record.role.toLowerCase()&&x.company.toLowerCase()===record.company.toLowerCase()));
     if(duplicateMatches('jobs',record).length||sameBatch){skipped.push(file.name+' — matching job already exists ('+record.role+')');continue}
     added.push(record);
