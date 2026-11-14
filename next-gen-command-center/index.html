@@ -414,15 +414,15 @@ function parseJobPostImageText(raw,fileName){
  for(const [re,label] of roleDefs){const line=lines.find(x=>re.test(x)&&!(label.startsWith('Assistant')&&/سینئر\s*اسسٹنٹ/.test(x)));if(line&&!roles.some(x=>x.role===label)){const row=digits(line),m=row.match(/(\d{1,3})\s*(?:آسامیاں|آسامی|posts?|vacancies)/i);roles.push({role:label,seats:m?Number(m[1]):null,rowText:line})}}
  const titleNoise=/^(we('|’)re hiring|we are hiring|now hiring|hiring|express news|geo news|ary news|dawn|samaa|job opportunity|career opportunity|urgent hiring|apply now|join our team|walk.?in interview|key responsibilities|required skills|skills? & experience|responsibilities|qualifications|how to apply|about us|salary|location|deadline|last date|contact|email|phone|www\.|https?:)/i;
  const titleStop=sectionIndex([/key\s*responsibilities/i,/required\s*skills/i,/skills?\s*&\s*experience/i,/job\s*description/i,/requirements/i,/what\s*you.?ll\s*do/i,/ذمہ\s*داریاں/]);
- const titleLines=lines.slice(0,Math.min(titleStop,14)).filter(x=>x.length>=3&&x.length<=70&&!titleNoise.test(x)&&!/@|https?:|www\.|^\+?\d/.test(x)&&!/(?:we are looking|we're looking|looking for|creative,|professional to|we seek)/i.test(x));
- const professionWords=/(producer|strategist|manager|officer|engineer|developer|designer|editor|journalist|analyst|coordinator|executive|specialist|assistant|consultant|teacher|nurse|technician|supervisor|accountant|representative|intern|director|lead|content|marketing|sales|محکمہ|اسسٹنٹ|افسر|مینیجر)/i;
+ const titleLines=lines.slice(0,Math.min(titleStop,32)).filter(x=>x.length>=3&&x.length<=70&&!titleNoise.test(x)&&!/@|https?:|www\.|^\+?\d/.test(x)&&!/(?:we are looking|we're looking|looking for|creative,|professional to|we seek)/i.test(x));
+ const professionWords=/(producer|strategist|manager|officer|engineer|developer|designer|editor|journalist|analyst|coordinator|executive|specialist|assistant|consultant|teacher|nurse|technician|supervisor|accountant|representative|intern|director|lead|content|marketing|sales|anchor|host|writer|photographer|videographer|social\s*media|محکمہ|اسسٹنٹ|افسر|مینیجر)/i;
  let title='';
  const explicit=pick([/(?:job\s*title|position|designation|role|vacancy|hiring\s+for)\s*[:\-–]\s*(.+)/i,/(?:we are hiring|opening for|looking for)\s*[:\-–]?\s*(.+)/i]);
  if(explicit)title=explicit;
  if(!title&&!roles.length){
   const candidates=titleLines.filter(x=>professionWords.test(x));
-  if(candidates.length){const first=candidates[0],idx=titleLines.indexOf(first);title=titleLines.slice(Math.max(0,idx-1),Math.min(titleLines.length,idx+3)).filter(x=>!titleNoise.test(x)).join(' ').replace(/\s*&\s*/g,' & ').trim()}
-  if(!title&&titleLines.length)title=titleLines.slice(0,Math.min(3,titleLines.length)).join(' ').trim();
+  if(candidates.length){const first=candidates[0],idx=titleLines.indexOf(first);title=titleLines.slice(Math.max(0,idx-2),Math.min(titleLines.length,idx+3)).filter(x=>!titleNoise.test(x)&&x.length<=55&&!/(?:we are looking|we're looking|looking for|professional to|experience in|responsibilities|required skills)/i.test(x)).join(' ').replace(/\s*&\s*/g,' & ').trim()}
+  if(!title&&titleLines.length){const likely=titleLines.filter(x=>x.length<=48&&!/(?:we are looking|we're looking|looking for|creative|professional|experience|responsibilities|skills|develop|platforms|stories|videos|trending|social media)/i.test(x));title=likely.slice(0,4).join(' ').trim()}
   if(title)roles.push({role:title.replace(/^[#*•\-–\d.)\s]+/,'').slice(0,100),seats:null,rowText:''});
  }
  let deadline='';const dateMatch=normalized.match(/(?:deadline|last\s*date|apply\s*before|closing\s*date|applications?\s*close|submit\s*by|آخری\s*تاریخ|درخواستیں?\s*جمع\s*کرانے)[^\d]{0,40}(\d{1,2})[/. -](\d{1,2})[/. -](20\d{2})/i)||normalized.match(/\b(\d{1,2})[/. -](\d{1,2})[/. -](20\d{2})\b/);
@@ -435,7 +435,7 @@ function parseJobPostImageText(raw,fileName){
  const location=pick([/(?:job\s*location|location|based\s*in|city)\s*[:\-–]\s*(.+)/i,/(?:مقام|شہر)\s*[:\-–]\s*(.+)/i]);
  const salary=pick([/(?:salary|compensation|pay\s*range|package)\s*[:\-–]\s*(.+)/i,/(?:تنخواہ)\s*[:\-–]\s*(.+)/i]);
  const confidence=roles.length?(roles.some(x=>professionWords.test(x.role))?0.9:0.72):0;
- return {roles,company:company.slice(0,120),email,phone,applyUrl,deadline,maxAge:ageMatch?Number(ageMatch[1]):null,experience:experienceMatch?Number(experienceMatch[1]):null,education,location,salary,responsibilities,requiredSkills,confidence,sourceImage:fileName};
+ return {roles,company:company.slice(0,120),email,phone,applyUrl,deadline,maxAge:ageMatch?Number(ageMatch[1]):null,experience:experienceMatch?Number(experienceMatch[1]):null,education,location,salary,responsibilities,requiredSkills,confidence,sourceImage:fileName,ocrPreview:joined.slice(0,1400)};
 }
 async function scanJobPostImages(){
  const input=document.getElementById('jobPostImages'),files=[...(input.files||[])],status=document.getElementById('jobImageStatus'),results=document.getElementById('jobImageResults'),button=document.getElementById('scanJobPostImages');
@@ -453,8 +453,13 @@ async function scanJobPostImages(){
    if(hash)seenHashes.add(hash);
    if(hash&&(state.jobs||[]).some(j=>j.sourceImageHash===hash)){skipped.push(file.name+' — already imported');continue}
    status.textContent='Reading layout-aware English + Urdu text '+(i+1)+' of '+files.length+': '+file.name;
-   const ocr=await Tesseract.recognize(file,'eng+urd'),parsed=parseJobPostImageText(ocr.data.text||'',file.name);
-   if(!parsed.roles.length){unreadable.push(file.name+' — could not confidently detect job titles; not added');continue}
+   let ocr=await Tesseract.recognize(file,'eng+urd'),parsed=parseJobPostImageText(ocr.data.text||'',file.name);
+   if(!parsed.roles.length){
+    const englishRetry=await Tesseract.recognize(file,'eng');
+    const retryParsed=parseJobPostImageText(englishRetry.data.text||'',file.name);
+    if(retryParsed.roles.length){ocr=englishRetry;parsed=retryParsed;parsed.ocrRetry='English-only retry'}
+    else{const preview=(englishRetry.data.text||ocr.data.text||'').replace(/\s+/g,' ').trim().slice(0,900);unreadable.push({file:file.name,reason:'No confident job title after bilingual + English OCR',preview});continue}
+   }
    for(const item of parsed.roles){
     const record={id:id(),role:item.role,company:parsed.company||'Company not detected',email:parsed.email,phone:parsed.phone,applyUrl:parsed.applyUrl,deadline:parsed.deadline,status:'Researching',source:'Image OCR (English + Urdu)',sourceImage:file.name,sourceImageHash:hash,added:todayISO(),vacancies:item.seats,maxAge:parsed.maxAge,experienceYears:parsed.experience,education:parsed.education,location:parsed.location,salary:parsed.salary,responsibilities:parsed.responsibilities,requiredSkills:parsed.requiredSkills,qualificationNotes:item.rowText||''};
     const sameBatch=added.some(x=>(x.applyUrl&&x.applyUrl===record.applyUrl)||(x.email&&record.email&&x.email.toLowerCase()===record.email.toLowerCase()&&x.role.toLowerCase()===record.role.toLowerCase())||(x.role.toLowerCase()===record.role.toLowerCase()&&x.company.toLowerCase()===record.company.toLowerCase()));
@@ -466,8 +471,8 @@ async function scanJobPostImages(){
   if(added.length)addSystemLog('Imported '+added.length+' job(s) from English/Urdu images','jobs','',added.map(x=>x.role).join(', ').slice(0,200));
   if(added.length&&!save()){state=previous;results.textContent='Could not save the extracted jobs. No new job records were retained.';return}
   renderJobs();
-  results.innerHTML=(added.length?'<div class="notice">'+added.length+' job(s) added to Career Pipeline. Review each extracted role and eligibility detail before applying.</div>'+added.map(j=>'<div class="listrow"><div><div class="listtitle">'+esc(j.role)+' · '+esc(j.company)+'</div><div class="listdesc">'+esc(j.sourceImage)+' · '+esc([j.vacancies?'Vacancies: '+j.vacancies:'',j.maxAge?'Max age: '+j.maxAge:'',j.experienceYears?'Experience: '+j.experienceYears+' years':'',j.email,j.phone,j.deadline].filter(Boolean).join(' · ')||'Review missing details')+'</div></div></div>').join(''):'')+(skipped.length?'<div class="listdesc">Duplicates skipped: '+skipped.map(esc).join('; ')+'</div>':'')+(unreadable.length?'<div class="listdesc">Not added: '+unreadable.map(esc).join('; ')+'</div>':'');
-  status.textContent='Scan complete: '+added.length+' added, '+skipped.length+' duplicates skipped, '+unreadable.length+' unreadable.';
+  results.innerHTML=(added.length?'<div class="notice">'+added.length+' job(s) added to Career Pipeline. Review each extracted role and eligibility detail before applying.</div>'+added.map(j=>'<div class="listrow"><div><div class="listtitle">'+esc(j.role)+' · '+esc(j.company)+'</div><div class="listdesc">'+esc(j.sourceImage)+' · '+esc([j.vacancies?'Vacancies: '+j.vacancies:'',j.maxAge?'Max age: '+j.maxAge:'',j.experienceYears?'Experience: '+j.experienceYears+' years':'',j.email,j.phone,j.deadline].filter(Boolean).join(' · ')||'Review missing details')+'</div></div></div>').join(''):'')+(skipped.length?'<div class="listdesc">Duplicates skipped: '+skipped.map(esc).join('; ')+'</div>':'')+(unreadable.length?'<div class="listdesc"><b>Needs review — not imported:</b>'+unreadable.map(x=>'<div>'+esc(x.file)+' — '+esc(x.reason)+'<details><summary>View text OCR could read</summary><pre style="white-space:pre-wrap;max-height:220px;overflow:auto">'+esc(x.preview||'No readable text detected')+'</pre></details></div>').join('')+'</div>':'');
+  status.textContent='Scan complete: '+added.length+' added, '+skipped.length+' duplicates skipped, '+unreadable.length+' need review.'+(skipped.length?' Duplicate: '+skipped.map(x=>x.split(' — ')[0]).join(', '):'')+(unreadable.length?' | Check “View text OCR could read” below.':'');
   input.value='';
  }catch(e){state=previous;status.textContent='Image scan failed: '+(e.message||'OCR error')+'. Existing jobs were not changed.';console.error('Northstar job image OCR failed',e)}
  finally{if(button)button.disabled=false}
