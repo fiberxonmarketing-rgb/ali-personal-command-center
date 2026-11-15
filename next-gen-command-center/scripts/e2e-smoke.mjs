@@ -4,8 +4,10 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const planningModule = readFileSync(new URL("../ali-planning.js", import.meta.url), "utf8");
 const server = createServer((req, res) => {
   if (req.url === "/healthz") { res.writeHead(200); res.end("ok"); return; }
+  if (req.url === "/ali-planning.js") { res.writeHead(200, { "content-type": "application/javascript; charset=utf-8", "cache-control": "no-store" }); res.end(planningModule); return; }
   res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
   res.end(html);
 });
@@ -105,6 +107,12 @@ await page.route("**/api/opportunities**", async route => {
 try {
   await page.goto(origin, { waitUntil: "domcontentloaded" });
   await page.locator("#page-overview").waitFor({ state: "visible" });
+  await page.locator('#nav button[data-page="weekplan"]').click();
+  assert.match(await page.locator("#weekDays").innerText(), /E2E smoke task/);
+  await page.locator('#nav button[data-page="followups"]').click();
+  assert.match(await page.locator("#followList").innerText(), /E2E test follow-up/);
+  await page.locator('#nav button[data-page="timetable"]').click();
+  assert.match(await page.locator("#timeBlocks").innerText(), /E2E short focus block/);
   assert.match(await page.title(), /Northstar/i);
 
   // The ClickUp module is loaded as an additive external script after the base SPA.
@@ -112,7 +120,7 @@ try {
 
   // All primary navigation destinations open and set the expected active page.
   const navPages = await page.locator("#nav button[data-page]").evaluateAll(nodes => nodes.map(n => n.dataset.page));
-  assert.equal(navPages.length, 11);
+  assert.equal(navPages.length, 14);
   assert.ok(navPages.includes("admin"), "Admin / Supervisor view is missing");
   for (const name of navPages) {
     await page.locator('#nav button[data-page="' + name + '"]').click();
@@ -154,6 +162,53 @@ try {
   assert.equal(await page.locator("#modalBack").evaluate(el => el.classList.contains("open")), false, "task save did not close modal: " + JSON.stringify(taskSubmitDiagnostics) + " · page errors: " + pageErrors.join(" | "));
   await page.locator("#page-today").waitFor({ state: "visible" });
   assert.match(await page.locator("#taskList").innerText(), /E2E smoke task/);
+
+  // ALI planning additions: RIGHT NOW / NEXT, rolling plan, timetable and follow-ups.
+  const plannerTaskId = await page.evaluate(() => JSON.parse(localStorage.getItem("northstar-command-center-v1") || "{}").tasks.find(t => t.title === "E2E smoke task")?.id);
+  assert.ok(plannerTaskId, "new task was not persisted for planning");
+  await page.locator('#nav button[data-page="weekplan"]').click();
+  await page.locator("#weekTaskSelect").selectOption(plannerTaskId);
+  await page.locator("#weekDateSelect").selectOption({ index: 0 });
+  await page.locator("#weekAssign").click();
+  await page.locator("#weekDays").getByText("E2E smoke task", { exact: true }).waitFor();
+  let plannerState = await page.evaluate(() => JSON.parse(localStorage.getItem("northstar-command-center-v1") || "{}"));
+  assert.equal(plannerState.weekPlan.length, 1, "task was not assigned to the rolling week");
+  assert.equal(plannerState.weekPlan[0].taskId, plannerTaskId, "weekly plan did not reference the existing task ID");
+  assert.equal(plannerState.tasks.filter(t => t.title === "E2E smoke task").length, 1, "weekly plan duplicated the task record");
+  await page.locator('#weekDays input[data-plan-done="' + plannerTaskId + '"]').check();
+  plannerState = await page.evaluate(() => JSON.parse(localStorage.getItem("northstar-command-center-v1") || "{}"));
+  assert.equal(plannerState.tasks.find(t => t.id === plannerTaskId).done, true, "weekly plan checkbox did not update the original task");
+
+  await page.locator('#nav button[data-page="timetable"]').click();
+  assert.match(await page.locator("#timeNowNext").innerText(), /RIGHT NOW|NEXT UP/);
+  await page.locator('#timeBlocks [data-cycle="ali-tb-1"]').click();
+  plannerState = await page.evaluate(() => JSON.parse(localStorage.getItem("northstar-command-center-v1") || "{}"));
+  assert.ok(Object.values(plannerState.timetableLog || {}).some(day => day["ali-tb-1"] === "completed"), "timetable completion was not logged");
+  await page.locator("#blockLabel").fill("E2E short focus block");
+  await page.locator("#blockStart").fill("18:00");
+  await page.locator("#blockEnd").fill("18:10");
+  await page.locator("#blockAdd").click();
+  plannerState = await page.evaluate(() => JSON.parse(localStorage.getItem("northstar-command-center-v1") || "{}"));
+  assert.ok(plannerState.timetable.some(b => b.label === "E2E short focus block"), "valid timetable block was not added");
+  const timetableCount = plannerState.timetable.length;
+  await page.locator("#blockLabel").fill("E2E overlapping block");
+  await page.locator("#blockStart").fill("07:15");
+  await page.locator("#blockEnd").fill("07:45");
+  await page.locator("#blockAdd").click();
+  plannerState = await page.evaluate(() => JSON.parse(localStorage.getItem("northstar-command-center-v1") || "{}"));
+  assert.equal(plannerState.timetable.length, timetableCount, "overlapping timetable block was incorrectly saved");
+
+  await page.locator('#nav button[data-page="followups"]').click();
+  await page.locator("#followTitle").fill("E2E test follow-up");
+  await page.locator("#followPerson").fill("QA fixture");
+  await page.locator("#followAmount").fill("5000");
+  await page.locator("#followAdd").click();
+  await page.locator("#followList").getByText("E2E test follow-up", { exact: true }).waitFor();
+  plannerState = await page.evaluate(() => JSON.parse(localStorage.getItem("northstar-command-center-v1") || "{}"));
+  assert.equal(plannerState.followUps.length, 1, "follow-up was not persisted");
+  await page.locator('#followList [data-follow-status]').selectOption("Resolved");
+  plannerState = await page.evaluate(() => JSON.parse(localStorage.getItem("northstar-command-center-v1") || "{}"));
+  assert.equal(plannerState.followUps[0].status, "Resolved", "follow-up status was not saved");
 
   // Multi-image job post reader OCRs several images and skips byte-identical duplicates.
   await page.locator('#nav button[data-page="career"]').click();
