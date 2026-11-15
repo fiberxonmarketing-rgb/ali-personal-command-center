@@ -432,7 +432,7 @@ try {
   await page.locator('#courseResourceList [data-delete-course-resource]').click();
   await page.locator('#courseResourceList').getByText("No resources saved for this course yet.").waitFor();
 
-  await page.locator('#nav button[data-page="tasks"]').click();
+  await page.locator('#nav button[data-page="today"]').click();
   await page.locator('[data-add="task"]').click();
   await page.locator('#modalFields [name="title"]').fill("E2E Course Linked Task");
   await page.locator('#modalFields [name="category"]').selectOption("Admin Task");
