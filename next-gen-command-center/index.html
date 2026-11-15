@@ -516,7 +516,7 @@ function parseJobPostImageText(raw,fileName){
  if(!title&&!roles.length){
   const candidates=titleLines.filter(x=>professionWords.test(x));
   if(candidates.length){const first=candidates[0],idx=titleLines.indexOf(first);title=titleLines.slice(Math.max(0,idx-2),Math.min(titleLines.length,idx+3)).filter(x=>!titleNoise.test(x)&&x.length<=55&&!/(?:we are looking|we're looking|looking for|professional to|experience in|responsibilities|required skills)/i.test(x)).join(' ').replace(/\s*&\s*/g,' & ').trim()}
-  if(title&&professionWords.test(title)&&title.split(/\\s+/).length<=8)roles.push({role:title.replace(/^[#*•\\-–\\d.)\\s]+/,'').slice(0,100),seats:null,rowText:''});
+  if(title&&professionWords.test(title)&&title.split(/\\s+/).length<=8)roles.push({role:title.replace(/^[#*•\\-–\d.)\\s]+/,'').slice(0,100),seats:null,rowText:''});
  }
  let deadline='';const dateMatch=normalized.match(/(?:deadline|last\s*date|apply\s*before|closing\s*date|applications?\s*close|submit\s*by|آخری\s*تاریخ|درخواستیں?\s*جمع\s*کرانے)[^\d]{0,40}(\d{1,2})[/. -](\d{1,2})[/. -](20\d{2})/i)||normalized.match(/\b(\d{1,2})[/. -](\d{1,2})[/. -](20\d{2})\b/);
  if(dateMatch){const day=+dateMatch[1],month=+dateMatch[2],year=+dateMatch[3];if(day<=31&&month<=12)deadline=year+'-'+String(month).padStart(2,'0')+'-'+String(day).padStart(2,'0')}
@@ -967,7 +967,7 @@ window.NorthstarPlanning = {
     const planIds = new Set();
     for (const item of state.weekPlan) {
       if (!item || typeof item !== "object" || !/^[A-Za-z0-9_-]{1,64}$/.test(String(item.id || "")) ||
-          !/^\\d{4}-\\d{2}-\\d{2}$/.test(String(item.date || "")) ||
+          !/^\d{4}-\d{2}-\d{2}$/.test(String(item.date || "")) ||
           !taskIds.has(String(item.taskId)) || planIds.has(String(item.id)) || assigned.has(String(item.taskId))) {
         state = previous; return false;
       }
@@ -976,8 +976,8 @@ window.NorthstarPlanning = {
     const blockIds = new Set();
     for (const block of state.timetable) {
       if (!block || typeof block !== "object" || !/^[A-Za-z0-9_-]{1,80}$/.test(String(block.id || "")) ||
-          !/^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(String(block.start || "")) ||
-          !/^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(String(block.end || "")) ||
+          !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(String(block.start || "")) ||
+          !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(String(block.end || "")) ||
           block.start === block.end || !String(block.label || "").trim() || blockIds.has(String(block.id))) {
         state = previous; return false;
       }
