@@ -536,7 +536,7 @@ function renderPosterAnalysisResults(items){
   if(!selected.length){toast('Select at least one reviewed poster result.');return}
   const chosen=selected.map(r=>{const i=items.indexOf(r),v={};for(const [key] of fields.concat(longFields))v[key]=out.querySelector('[data-poster-index="'+i+'"][data-poster-field="'+key+'"]')?.value?.trim()??String(r[key]??'');return v});
   const seen=new Set((state.jobs||[]).map(j=>String(j.role||'').trim().toLowerCase()+'|'+String(j.company||'').trim().toLowerCase()));
-  const fresh=chosen.filter(x=>x.role&&x.company&&!seen.has(x.role.toLowerCase()+'|'+x.company.toLowerCase()));
+  const fresh=chosen.filter(x=>{const key=x.role.toLowerCase()+'|'+x.company.toLowerCase();if(!x.role||!x.company||seen.has(key))return false;seen.add(key);return true});
   if(!fresh.length){toast('No new valid jobs. Add a Role and Company, or check whether they already exist.');return}
   const previous=structuredClone(state);
   state.jobs=[...fresh.map(x=>({id:id(),...x,status:'Researching',source:'Full poster analyzer',added:todayISO()})),...(state.jobs||[])];
