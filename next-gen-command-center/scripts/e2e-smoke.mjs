@@ -71,7 +71,7 @@ await page.route("**/api/command-center", async route => {
     ok: true, mode: "read-only", updatedAt: new Date(now).toISOString(),
     lists: {
       today: { id: "today", name: "01 — TODAY", tasks: [
-        { id: "mock-1", name: "Mock ClickUp Task", status: { status: "to do" }, priority: { priority: "high" }, due_date: String(now + 86400000), markdown_description: "Mock ClickUp task details retained.", custom_fields: [{ name: "Next Action", type: "short_text", value: "Confirm source record" }] }
+        { id: "mock-1", name: "Mock ClickUp Task", status: { status: "to do" }, priority: { priority: "high" }, due_date: String(now + 86400000), markdown_description: "Mock ClickUp task details retained.", custom_fields: [{ name: "Next Action", type: "short_text", value: "Confirm source record" }, { name: "Amount", type: "currency", value: "5000", currency: "USD" }] }
       ] },
       week: { id: "week", name: "02 — THIS WEEK", tasks: [] },
       waiting: { id: "waiting", name: "03 — WAITING FOR SOMEONE", tasks: [] },
@@ -203,6 +203,7 @@ try {
   assert.match(await clickupDetail.innerText(), /Mock ClickUp task details retained/);
   assert.match(await clickupDetail.innerText(), /Next Action/);
   assert.match(await clickupDetail.innerText(), /Confirm source record/);
+  assert.match(await clickupDetail.innerText(), /USD 5000/);
   assert.equal(await page.locator("#clickupTotal").innerText(), "2");
   assert.equal(await page.locator("#clickupActive").innerText(), "1");
   assert.equal(await page.locator("#clickupListCount").innerText(), "7");
@@ -223,7 +224,8 @@ try {
   };
   await page.locator("#clickupSnapshotFile").setInputFiles({ name: "clickup-snapshot.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(clickupSnapshotFixture)) });
   await page.locator("#clickupSnapshotImport").click();
-  assert.match(await page.locator("#clickupTaskRows").innerText(), /Snapshot-only ClickUp task/);
+  await page.waitForFunction(() => document.getElementById("clickupTaskRows")?.innerText.includes("Snapshot-only ClickUp task") || document.getElementById("clickupConnectionMessage")?.innerText.includes("Could not import"));
+  assert.match(await page.locator("#clickupTaskRows").innerText(), /Snapshot-only ClickUp task/, await page.locator("#clickupConnectionMessage").innerText());
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("northstar_clickup_snapshot_v1") || "{}").taskCount), 1);
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.locator('#nav button[data-page="clickup"]').click();

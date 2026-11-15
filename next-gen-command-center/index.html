@@ -1196,6 +1196,7 @@ navigate('overview');
       const fieldRows = fields.map(field => {
         let value = field?.value;
         if (value && typeof value === "object") value = value.name || value.label || JSON.stringify(value);
+        if (field?.type === "currency" && field.currency && value !== null && value !== undefined && value !== "") value = String(field.currency) + " " + String(value);
         if (field?.type === "date" && value && /^[0-9]{10,13}$/.test(String(value))) {
           const numeric = Number(value);
           value = dueLabel({ due_date: String(numeric > 9999999999 ? numeric : numeric * 1000) });
