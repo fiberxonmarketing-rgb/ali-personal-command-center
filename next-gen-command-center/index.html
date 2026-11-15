@@ -1053,6 +1053,7 @@ window.NorthstarPlanning = {
       source: "ALI Personal Command Center",
       importedAt: new Date().toISOString(),
       counts: structuredClone(added),
+      fingerprint: String(plan.fingerprint || ""),
       replaceTimetable: !!plan.replaceTimetable,
       legacyWeeklyPlanPreserved: !!plan.sourceData.weeklyPlan
     };
@@ -1239,4 +1240,5 @@ navigate('overview');
 
 </script>
 <script src="/ali-planning.js"></script>
+<script src="/ali-import.js"></script>
 </body></html>
