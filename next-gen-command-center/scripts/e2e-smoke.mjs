@@ -653,7 +653,7 @@ try {
   await page.locator('#nav button[data-page="followups"]').click();
   assert.match(await page.locator("#followList").innerText(), /E2E test follow-up/);
   await page.locator('#nav button[data-page="timetable"]').click();
-  assert.match(await page.locator("#timeBlocks").innerText(), /E2E short focus block/);
+  assert.equal(await page.locator("#timeBlocks [data-label]").evaluateAll(els => els.some(el => el.value === "E2E short focus block")), true, "saved timetable block label was not rendered after reload");
   await page.locator('#nav button[data-page="projects"]').click();
   assert.match(await page.locator("#projectWorkspace").innerText(), /E2E Project Workspace/);
   assert.match(await page.locator("#projectWorkspace").innerText(), /E2E Linked Project Task/);
