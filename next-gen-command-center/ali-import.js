@@ -22,6 +22,15 @@ function defaultFlags(s) {
  f.learning=lessons.length===16&&lessons.every((x,i)=>x.id==="QA-"+String(i+1).padStart(2,"0")&&x.title==="Lesson "+(i+1)&&x.status===(i===0?"in_progress":"locked")&&!x.dateCompleted);
  const steps=arr(obj(s.growth).steps);
  f.growth=obj(s.growth).title==="Personal Branding + Home Services"&&steps.length===3&&steps.map(x=>x.text).join("|")==="Define positioning|Build 3 portfolio case studies|Publish one piece of content weekly"&&steps.every(x=>!x.done);
+ const starterTimetable=[
+  ["03:00","03:30","Wake up + refresh"],["03:30","04:00","Tahajjud + morning preparation"],["04:00","06:30","Deep Work — today’s highest priority"],
+  ["06:30","07:00","Fajr + breakfast + bath"],["07:00","07:30","Qur’an / Tafseer audio"],["07:30","08:00","Daily Quran & Arabic QA lesson / revision"],
+  ["08:00","12:30","Office work"],["12:30","13:00","Zuhr + lunch"],["13:00","15:30","Office work"],
+  ["15:30","16:15","Travel home"],["16:15","18:00","House tasks + rest + Asr"],["18:15","19:00","Maghrib + exercise"],
+  ["19:00","21:00","Current priority / Huvard / career docs / growth project"],["21:00","03:00","Sleep"]
+ ];
+ const savedTimetable=arr(s.timetable);
+ f.timetable=savedTimetable.length===starterTimetable.length&&savedTimetable.every((x,i)=>str(x.start)===starterTimetable[i][0]&&str(x.end)===starterTimetable[i][1]&&str(x.label)===starterTimetable[i][2]);
  return f;
 }
 function build(s,replaceTimetable,includeDefaults) {
@@ -44,7 +53,7 @@ function build(s,replaceTimetable,includeDefaults) {
  const g=obj(s.growth),steps=arr(g.steps).filter(x=>!skip("growth")),gTitle=skip("growth")?"":str(g.title); let growthId="";
  if(gTitle||steps.length){growthId=uid("ali_project","growth",0);const complete=steps.filter(x=>!!x.done).length;projects.push({id:growthId,name:gTitle||"ALI Growth Project",status:steps.length&&complete===steps.length?"Completed":complete?"In progress":"Planning",progress:steps.length?Math.round(complete/steps.length*100):0,outcome:"Imported from ALI Personal Command Center growth plan.",nextAction:str(steps.find(x=>!x.done)?.text)||"Review next milestone.",assets:[],assetDocumentIds:[],source:"ALI"});steps.forEach((x,i)=>{if(str(x.text))tasks.push({id:uid("ali_growth",x.id,i),title:str(x.text),category:"Quick Win",priority:"Normal",projectId:growthId,nextAction:"Growth project step imported from ALI.",done:!!x.done,source:"ALI"});});}
  const idMap=new Map(),ids=new Set();
- arr(s.timetable).forEach((b,i)=>{const start=str(b.start),end=str(b.end),label=str(b.label);if(!validTime(start)||!validTime(end)||start===end||!label)return;let id=uid("ali_tb",b.id,i);while(ids.has(id))id=uid("ali_tb",b.id,i);ids.add(id);if(b.id!=null)idMap.set(String(b.id),id);timetable.push({id,start,end,label,source:"ALI"});});
+ arr(skip("timetable")?[]:s.timetable).forEach((b,i)=>{const start=str(b.start),end=str(b.end),label=str(b.label);if(!validTime(start)||!validTime(end)||start===end||!label)return;let id=uid("ali_tb",b.id,i);while(ids.has(id))id=uid("ali_tb",b.id,i);ids.add(id);if(b.id!=null)idMap.set(String(b.id),id);timetable.push({id,start,end,label,source:"ALI"});});
  for(const [day,entry] of Object.entries(obj(s.dailyLog))){if(!date(day))continue;const mapped={};for(const [oldId,v] of Object.entries(obj(entry?.blocks))){const id=idMap.get(String(oldId)),st=str(v).toLowerCase();if(id&&["planned","completed","missed","skipped"].includes(st))mapped[id]=st;}if(Object.keys(mapped).length)timetableLog[day]=mapped;if(entry?.checkin)systemLogs.push({id:uid("ali_log","checkin_"+day,0),at:day+"T12:00:00.000Z",action:"ALI daily check-in",entity:"daily check-in",entityId:day,detail:"Historical ALI daily check-in marked complete."});}
  arr(s.archive).forEach((x,i)=>{if(str(x.title))systemLogs.push({id:uid("ali_archive",x.id||"archive_"+i,i),at:date(x.date)?date(x.date)+"T12:00:00.000Z":new Date().toISOString(),action:"Imported ALI archive item",entity:str(x.category)||"archive",entityId:str(x.id)||"ali-archive-"+i,detail:str(x.title)});});
  const skipped=Object.entries(flags).filter(([k,v])=>v&&!includeDefaults).map(([k])=>k);

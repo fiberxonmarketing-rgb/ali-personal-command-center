@@ -112,6 +112,20 @@ try {
   // ALI migration: preview, import, and preservation of the original snapshot.
   await page.locator('button[data-page="data"]').click();
   await page.locator("#aliImportCard").waitFor({ state: "visible" });
+  // Exact legacy starter timetable must be skipped unless the user explicitly opts into starter records.
+  const starterTimetable = [
+    ["03:00","03:30","Wake up + refresh"],["03:30","04:00","Tahajjud + morning preparation"],["04:00","06:30","Deep Work — today’s highest priority"],
+    ["06:30","07:00","Fajr + breakfast + bath"],["07:00","07:30","Qur’an / Tafseer audio"],["07:30","08:00","Daily Quran & Arabic QA lesson / revision"],
+    ["08:00","12:30","Office work"],["12:30","13:00","Zuhr + lunch"],["13:00","15:30","Office work"],
+    ["15:30","16:15","Travel home"],["16:15","18:00","House tasks + rest + Asr"],["18:15","19:00","Maghrib + exercise"],
+    ["19:00","21:00","Current priority / Huvard / career docs / growth project"],["21:00","03:00","Sleep"]
+  ];
+  await page.locator("#aliImportJson").fill(JSON.stringify({ timetable: starterTimetable.map((x,i) => ({id:"tb"+i,start:x[0],end:x[1],label:x[2]})) }));
+  await page.locator("#aliPreviewButton").click();
+  const starterPreview = await page.locator("#aliImportPreview").innerText();
+  assert.match(starterPreview, /starter categories skipped by default: timetable/i);
+  assert.match(starterPreview, /Timetable blocks\s*0/i);
+
   const aliFixture = {
     theme: "dark",
     localTasks: [{ id: "ali-fixture-task", text: "ALI imported task", priority: "high" }],
