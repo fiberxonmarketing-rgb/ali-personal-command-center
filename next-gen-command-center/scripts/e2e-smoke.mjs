@@ -30,8 +30,8 @@ await page.addInitScript(() => {
         : name.includes("urdu")
         ? ["آئل اینڈ گیس ریگولیٹری اتھارٹی", "سینئر اسسٹنٹ (S-4) 02 آسامیاں", "اسسٹنٹ (S-3) 02 آسامیاں", "ڈرائیور (S-2) 01 آسامی", "آفس اٹینڈنٹ (S-1) 01 آسامی", "زیادہ سے زیادہ عمر 35 سال", "درخواستیں جمع کرانے کی آخری تاریخ 08-11-2026", "www.ogra.org.pk"]
         : (name.includes("second") || fixtureText.includes("different-image-fixture"))
-        ? ["Position: Office Assistant", "Company: Example Services", "Email: careers@example.org", "Phone: +92 300 1234567", "Apply: https://example.org/jobs/office", "Deadline: 2026-12-20"]
-        : ["Position: Customer Support Representative", "Company: Northstar Support Ltd", "Email: hiring@example.com", "Phone: +92 321 1234567", "Apply: https://example.com/jobs/csr", "Deadline: 2026-12-15"];
+        ? ["Social Media Manager", "Company: Example Services", "Email: careers@example.org", "Phone: +92 300 1234567", "Apply: https://example.org/jobs/office", "Deadline: 2026-12-20"]
+        : ["Digital Content Producer & Strategist", "Company: Northstar Support Ltd", "Email: hiring@example.com", "Phone: +92 321 1234567", "Apply: https://example.com/jobs/csr", "Deadline: 2026-12-15"];
       const text = lines.join(nl);
       return { data: { text } };
     }
@@ -49,7 +49,7 @@ await page.route("https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js
 }));
 await page.route("https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js", route => route.fulfill({
   status: 200, contentType: "application/javascript",
-  body: `window.Tesseract = { recognize: async file => ({ data: { text: file.name.includes("messy") ? "EXPRESS NEWS\\nWE\\u0027RE HIRING!\\nDigital Content\\nProducer\\n& Strategist\\nWe are looking for a creative, news-savvy professional to develop digital content strategies.\\nKey Responsibilities\\nDevelop a digital content strategy and content calendar for social media platforms.\\nIdentify trending news topics and develop strong storytelling angles.\\nRequired Skills & Experience\\nExperience in digital content production, journalism, or social media storytelling.\\nStrong news sense and scriptwriting skills, particularly in Urdu.\\nLocation: Karachi" : file.name.includes("urdu") ? "آئل اینڈ گیس ریگولیٹری اتھارٹی\\nسینئر اسسٹنٹ (S-4) 02 آسامیاں\\nاسسٹنٹ (S-3) 02 آسامیاں\\nڈرائیور (S-2) 01 آسامی\\nآفس اٹینڈنٹ (S-1) 01 آسامی\\nزیادہ سے زیادہ عمر 35 سال\\nدرخواستیں جمع کرانے کی آخری تاریخ 08-11-2026\\nwww.ogra.org.pk" : file.name.includes("second") ? "Position: Office Assistant\\nCompany: Example Services\\nEmail: careers@example.org\\nPhone: +92 300 1234567\\nApply: https://example.org/jobs/office\\nDeadline: 2026-12-20" : "Position: Customer Support Representative\\nCompany: Northstar Support Ltd\\nEmail: hiring@example.com\\nPhone: +92 321 1234567\\nApply: https://example.com/jobs/csr\\nDeadline: 2026-12-15" } }) };`
+  body: `window.Tesseract = { recognize: async file => ({ data: { text: file.name.includes("messy") ? "EXPRESS NEWS\\nWE\\u0027RE HIRING!\\nDigital Content\\nProducer\\n& Strategist\\nWe are looking for a creative, news-savvy professional to develop digital content strategies.\\nKey Responsibilities\\nDevelop a digital content strategy and content calendar for social media platforms.\\nIdentify trending news topics and develop strong storytelling angles.\\nRequired Skills & Experience\\nExperience in digital content production, journalism, or social media storytelling.\\nStrong news sense and scriptwriting skills, particularly in Urdu.\\nLocation: Karachi" : file.name.includes("urdu") ? "آئل اینڈ گیس ریگولیٹری اتھارٹی\\nسینئر اسسٹنٹ (S-4) 02 آسامیاں\\nاسسٹنٹ (S-3) 02 آسامیاں\\nڈرائیور (S-2) 01 آسامی\\nآفس اٹینڈنٹ (S-1) 01 آسامی\\nزیادہ سے زیادہ عمر 35 سال\\nدرخواستیں جمع کرانے کی آخری تاریخ 08-11-2026\\nwww.ogra.org.pk" : file.name.includes("second") ? "Social Media Manager\\nCompany: Example Services\\nEmail: careers@example.org\\nPhone: +92 300 1234567\\nApply: https://example.org/jobs/office\\nDeadline: 2026-12-20" : "Digital Content Producer & Strategist\\nCompany: Northstar Support Ltd\\nEmail: hiring@example.com\\nPhone: +92 321 1234567\\nApply: https://example.com/jobs/csr\\nDeadline: 2026-12-15" } }) };`
 }));
 await page.route("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/**", route => route.fulfill({
   status: 200, contentType: "application/javascript", body: `window.pdfjsLib = {
@@ -330,8 +330,8 @@ try {
   assert.ok(String(combinedStatusText || "").startsWith("Processed 3 file(s): "), "Unexpected combined document scan status: " + combinedStatusText);
   assert.ok(String(combinedStatusText || "").includes("job image(s), 0 PF/document file(s)."), "Unexpected combined document scan status: " + combinedStatusText);
   assert.equal(await page.locator("#jobRows tr").count(), 2, "job image reader did not add two unique job posts: " + await page.locator("#jobImageResults").innerText());
-  assert.match(await page.locator("#jobRows").innerText(), /Customer Support Representative/);
-  assert.match(await page.locator("#jobRows").innerText(), /Office Assistant/);
+  assert.match(await page.locator("#jobRows").innerText(), /Digital Content Producer & Strategist/);
+  assert.match(await page.locator("#jobRows").innerText(), /Social Media Manager/);
   assert.match(await page.locator("#jobRows").innerText(), /hiring@example.com/);
   assert.match(await page.locator("#jobImageResults").evaluate(el => el.textContent), /duplicate image in this batch/);
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("northstar-command-center-v1")).jobs.length), 2);
