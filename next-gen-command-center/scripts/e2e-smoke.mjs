@@ -24,13 +24,15 @@ await page.addInitScript(() => {
       const name = String(file?.name || "");
       const fixtureBytes = file?.arrayBuffer ? await file.arrayBuffer() : new ArrayBuffer(0);
       const fixtureText = new TextDecoder().decode(fixtureBytes);
-      const text = name.includes("messy")
-        ? "EXPRESS NEWS\nWE'RE HIRING!\nDigital Content\nProducer\n& Strategist\nWe are looking for a creative, news-savvy professional to develop digital content strategies.\nKey Responsibilities\nDevelop a digital content strategy and content calendar for social media platforms.\nIdentify trending news topics and develop strong storytelling angles.\nRequired Skills & Experience\nExperience in digital content production, journalism, or social media storytelling.\nStrong news sense and scriptwriting skills, particularly in Urdu.\nLocation: Karachi"
+      const nl = String.fromCharCode(10);
+      const lines = name.includes("messy")
+        ? ["EXPRESS NEWS", "WE'RE HIRING!", "Digital Content", "Producer", "& Strategist", "We are looking for a creative, news-savvy professional to develop digital content strategies.", "Key Responsibilities", "Develop a digital content strategy and content calendar for social media platforms.", "Identify trending news topics and develop strong storytelling angles.", "Required Skills & Experience", "Experience in digital content production, journalism, or social media storytelling.", "Strong news sense and scriptwriting skills, particularly in Urdu.", "Location: Karachi"]
         : name.includes("urdu")
-        ? "آئل اینڈ گیس ریگولیٹری اتھارٹی\nسینئر اسسٹنٹ (S-4) 02 آسامیاں\nاسسٹنٹ (S-3) 02 آسامیاں\nڈرائیور (S-2) 01 آسامی\nآفس اٹینڈنٹ (S-1) 01 آسامی\nزیادہ سے زیادہ عمر 35 سال\nدرخواستیں جمع کرانے کی آخری تاریخ 08-11-2026\nwww.ogra.org.pk"
+        ? ["آئل اینڈ گیس ریگولیٹری اتھارٹی", "سینئر اسسٹنٹ (S-4) 02 آسامیاں", "اسسٹنٹ (S-3) 02 آسامیاں", "ڈرائیور (S-2) 01 آسامی", "آفس اٹینڈنٹ (S-1) 01 آسامی", "زیادہ سے زیادہ عمر 35 سال", "درخواستیں جمع کرانے کی آخری تاریخ 08-11-2026", "www.ogra.org.pk"]
         : (name.includes("second") || fixtureText.includes("different-image-fixture"))
-        ? "Position: Office Assistant\nCompany: Example Services\nEmail: careers@example.org\nPhone: +92 300 1234567\nApply: https://example.org/jobs/office\nDeadline: 2026-12-20"
-        : "Position: Customer Support Representative\nCompany: Northstar Support Ltd\nEmail: hiring@example.com\nPhone: +92 321 1234567\nApply: https://example.com/jobs/csr\nDeadline: 2026-12-15";
+        ? ["Position: Office Assistant", "Company: Example Services", "Email: careers@example.org", "Phone: +92 300 1234567", "Apply: https://example.org/jobs/office", "Deadline: 2026-12-20"]
+        : ["Position: Customer Support Representative", "Company: Northstar Support Ltd", "Email: hiring@example.com", "Phone: +92 321 1234567", "Apply: https://example.com/jobs/csr", "Deadline: 2026-12-15"];
+      const text = lines.join(nl);
       return { data: { text } };
     }
   };
