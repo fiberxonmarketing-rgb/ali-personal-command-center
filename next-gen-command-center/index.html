@@ -118,6 +118,7 @@ button{min-width:48px;min-height:48px}
 <button data-page="learning"><span class="ico">⌘</span>Learning & Courses</button>
 <button data-page="projects"><span class="ico">◈</span>Projects</button>
 <button data-page="review"><span class="ico">↻</span>Weekly Review</button>
+<button data-page="clickup"><span class="ico">↗</span>ClickUp Operations</button>
 </nav></div>
 <div><div class="navlabel">DATA & SETTINGS</div><nav class="nav"><button data-page="data"><span class="ico">⇅</span>Import / Export</button></nav></div>
 <div class="sidebar-bottom">Built for clarity, not busywork.<div class="profile"><div class="avatar">A</div><div><b>My Workspace</b><div style="color:#8f9ba7;font-size:10px">PKR · Asia/Karachi</div></div></div></div>
@@ -192,6 +193,52 @@ button{min-width:48px;min-height:48px}
 <section class="page" id="page-review"><div class="pagehead"><div class="eyebrow">WEEKLY RESET</div><h1>Weekly Review</h1><p>Be honest about completed outcomes, blockers and what deserves attention next.</p></div><div class="grid metrics"><div class="card"><div class="metric-top">Tasks completed <span class="metric-icon">✓</span></div><div class="metric-num" id="reviewDone">0</div><div class="metric-foot">Across your active task list</div></div><div class="card"><div class="metric-top">Open tasks <span class="metric-icon">◷</span></div><div class="metric-num" id="reviewOpen">0</div><div class="metric-foot">Not yet completed</div></div><div class="card"><div class="metric-top">Active projects <span class="metric-icon">◈</span></div><div class="metric-num" id="reviewProjects">0</div><div class="metric-foot">In progress</div></div><div class="card"><div class="metric-top">Applications sent <span class="metric-icon">↗</span></div><div class="metric-num" id="reviewApplied">0</div><div class="metric-foot">Confirmed applications</div></div></div><div class="card"><div class="sectionhead"><div><h2>Reflection</h2><p>Write it down so next week starts with clarity.</p></div><button class="button primary" id="saveReview">Save review</button></div><div class="formgrid"><div class="field full"><label>Three outcomes I actually achieved</label><textarea id="reviewWins" placeholder="List outcomes, not hours spent..."></textarea></div><div class="field full"><label>What blocked progress?</label><textarea id="reviewBlockers" placeholder="Be specific: missing documents, time, money, unclear next step..."></textarea></div><div class="field full"><label>Next week's three outcomes</label><textarea id="reviewNext" placeholder="1. One income/career milestone&#10;2. One education or scholarship milestone&#10;3. One focused learning/project deliverable"></textarea></div></div><div class="footer-note">Reviews are stored locally in this browser along with the rest of your data.</div></section>
 <section class="page" id="page-data"><div class="pagehead"><div class="eyebrow">PORTABILITY & CONTROL</div><h1>Import / Export</h1><p>Keep your data portable. Export backups regularly before clearing browser data.</p></div><div class="grid two-col"><div class="card"><div class="sectionhead"><div><h2>Backup your workspace</h2><p>Export all tasks, transactions, applications, scholarships and learning records.</p></div></div><button class="button primary" id="exportCompleteBackup">↓ Download COMPLETE backup (.zip)</button><button class="button" id="exportBtn" style="margin-left:7px">JSON data only</button><button class="button" id="csvBtn" style="margin-left:7px">Export transactions CSV</button><div class="footer-note"><b>Recommended:</b> Complete ZIP backup includes your workspace data and actual library files. Store it somewhere safe. JSON data-only backups do not contain the document files.</div></div><div class="card"><div class="sectionhead"><div><h2>Restore from backup</h2><p>Restore a complete ZIP backup or a legacy JSON data backup.</p></div></div><input type="file" id="importFile" accept=".zip,.json,application/zip,application/json"><div class="footer-note">Restoring replaces current workspace records. A complete ZIP can restore document files too. Export a fresh backup first, and do not close this tab until restoration finishes.</div></div></div><div class="card" style="margin-top:16px"><div class="sectionhead"><div><h2>Import an existing spreadsheet</h2><p>Upload an Excel workbook or CSV, review the detected columns, then confirm before adding records.</p></div></div><div class="import-grid"><div class="field"><label for="sheetFile">Choose Excel / CSV file</label><input id="sheetFile" type="file" accept=".xlsx,.xls,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"></div><div class="field"><label for="importTarget">Import records as</label><select id="importTarget"><option value="auto">Auto-detect from headings / sheet name</option><option value="tasks">Tasks / priorities</option><option value="transactions">Money transactions</option><option value="jobs">Jobs / career</option><option value="scholarships">Scholarships</option><option value="courses">Courses / skills</option><option value="projects">Projects</option></select></div></div><div class="import-actions" style="margin-top:12px"><button class="button" id="downloadTemplate">↓ Download template</button><button class="button" id="clearImportPreview">Clear preview</button><button class="button primary" id="confirmSpreadsheetImport" disabled>Import previewed rows</button></div><div class="import-note">Templates are CSV files that open in Excel. For Jobs / career, use only these columns: Role, Company, Email, Phone, Apply Link URL, and Deadline. When importing job records, Northstar also scans row contents and embedded Excel hyperlinks for an HTTP/HTTPS job URL if the Apply Link URL cell is blank. Review the detected link in the preview before importing. Leave unknown deadlines blank; dates should use YYYY-MM-DD. For .xlsx/.xls files, the spreadsheet reader loads from a public library CDN; CSV import works without that library. Existing data is kept—imports append records rather than replacing your workspace.</div><div id="spreadsheetStatus" class="import-status" role="status"></div><div id="spreadsheetPreview" class="import-preview" hidden></div></div><div class="card" style="margin-top:16px"><div class="sectionhead"><div><h2>Current data counts</h2><p>No fake records are added to your live workspace.</p></div></div><div id="dataCounts" class="mini-stats"></div><div class="footer-note">This MVP uses browser localStorage. It does not yet connect to ClickUp's live API, Google Sheets, email, or a shared database. Those require credentials, permission scopes and backend configuration.</div></div></section>
 <section class="page" id="page-admin"><div class="pagehead"><div class="eyebrow">GLOBAL CONTROL CENTER</div><h1>Admin / Supervisor</h1><p>Priorities, personal discipline, linked work and a local activity ledger in one place.</p></div><div class="grid metrics"><div class="card"><div class="metric-top">Open tasks</div><div class="metric-num" id="supervisorOpenTasks">0</div><div class="metric-foot">Across personal and project work</div></div><div class="card"><div class="metric-top">Active courses</div><div class="metric-num" id="supervisorCourses">0</div><div class="metric-foot">Not completed or paused</div></div><div class="card"><div class="metric-top">Active projects</div><div class="metric-num" id="supervisorProjects">0</div><div class="metric-foot">Current project workspaces</div></div><div class="card"><div class="metric-top">Discipline entries (7d)</div><div class="metric-num" id="supervisorDiscipline">0</div><div class="metric-foot">Self-reported check-ins</div></div></div><div class="grid two-col"><div class="card"><div class="sectionhead"><div><h2>Priority matrix</h2><p>Rule-based score with a user-controlled manual override. Scores are guidance, not facts.</p></div><span class="tag">Explainable</span></div><div id="supervisorPriorityMatrix" class="panel-list"></div></div><div class="card"><div class="sectionhead"><div><h2>Module connections</h2><p>Current record counts from this browser workspace.</p></div></div><div id="supervisorModuleMap" class="panel-list"></div><div class="notice" style="margin-top:14px">This is a local browser workspace. Counts and logs do not prove cloud sync or ClickUp synchronization.</div></div></div><div class="card" style="margin-top:16px"><div class="sectionhead"><div><h2>Personal Discipline Metrics</h2><p>Optional daily self-ratings. Link a check-in to a task, course or project to connect execution with learning and delivery.</p></div><span class="tag" id="disciplineAverage">No ratings yet</span></div><div class="formgrid"><div class="field"><label for="disciplineDate">Date</label><input id="disciplineDate" type="date"></div><div class="field"><label for="disciplineMetric">Metric</label><select id="disciplineMetric"><option>Focus</option><option>Learning</option><option>Exercise</option><option>Routine</option><option>Personal</option></select></div><div class="field"><label for="disciplineScore">Self-rating (0–100)</label><input id="disciplineScore" type="number" min="0" max="100" step="1" value="70"></div><div class="field"><label for="disciplineTask">Related task (optional)</label><select id="disciplineTask"><option value="">No task</option></select></div><div class="field"><label for="disciplineCourse">Related course (optional)</label><select id="disciplineCourse"><option value="">No course</option></select></div><div class="field"><label for="disciplineProject">Related project (optional)</label><select id="disciplineProject"><option value="">No project</option></select></div><div class="field full"><label for="disciplineNote">Note (optional)</label><textarea id="disciplineNote" rows="2" placeholder="What helped or blocked progress today?"></textarea></div></div><div class="toolbar" style="margin-top:12px"><button class="button primary" id="disciplineSave" type="button">＋ Save check-in</button><button class="button" id="disciplineCancel" type="button" hidden>Cancel edit</button></div><div id="disciplineStatus" class="footer-note" role="status"></div><div id="disciplineList" class="panel-list" style="margin-top:12px"></div></div><div class="card" style="margin-top:16px"><div class="sectionhead"><div><h2>Central System Log</h2><p>Recent task and discipline changes with links to related records. Stored in this browser workspace.</p></div><span class="tag" id="systemLogCount">0 events</span></div><div id="systemLogList" class="panel-list"></div></div></section>
+
+<section class="page" id="page-clickup">
+  <div class="pagehead">
+    <div class="eyebrow">ALI OPERATIONS · LIVE CLICKUP VIEW</div>
+    <h1>ClickUp Operations</h1>
+    <p>One read-only view of your existing seven ClickUp lists, alongside Northstar's personal workspace.</p>
+  </div>
+  <div class="notice">ClickUp remains the source of truth for these lists. This page only reads tasks; it cannot create, edit, complete, archive or move ClickUp tasks.</div>
+  <div class="card" id="clickupConnectionCard">
+    <div class="sectionhead">
+      <div><h2>Secure connection</h2><p>The access key is held in this browser tab's session storage only.</p></div>
+      <span class="tag" id="clickupConnectionState">Not connected</span>
+    </div>
+    <div class="inlineform">
+      <input id="clickupAccessKey" type="password" autocomplete="off" placeholder="Enter Command Center access key" aria-label="Command Center access key">
+      <button class="button primary" id="clickupConnect" type="button">Connect</button>
+      <button class="button" id="clickupRefresh" type="button">Refresh</button>
+      <button class="button" id="clickupDisconnect" type="button">Disconnect</button>
+    </div>
+    <div id="clickupConnectionMessage" class="footer-note" role="status" aria-live="polite">No key is stored in Northstar's main workspace backup.</div>
+  </div>
+  <div class="grid metrics" id="clickupMetrics" style="margin-top:16px">
+    <div class="card"><div class="metric-top">Total tasks loaded</div><div class="metric-num" id="clickupTotal">—</div><div class="metric-foot">Across seven lists</div></div>
+    <div class="card"><div class="metric-top">Active tasks</div><div class="metric-num" id="clickupActive">—</div><div class="metric-foot">Not completed or closed</div></div>
+    <div class="card"><div class="metric-top">Overdue tasks</div><div class="metric-num" id="clickupOverdue">—</div><div class="metric-foot">Past due date</div></div>
+    <div class="card"><div class="metric-top">Lists connected</div><div class="metric-num" id="clickupListCount">—</div><div class="metric-foot">Today through Career</div></div>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <div class="sectionhead"><div><h2>Task explorer</h2><p id="clickupUpdatedAt">Connect to load your ClickUp records.</p></div><span class="tag">Read only</span></div>
+    <div class="toolbar">
+      <input class="pill-select" id="clickupSearch" type="search" placeholder="Search task names" aria-label="Search ClickUp tasks">
+      <select class="pill-select" id="clickupListFilter" aria-label="Filter ClickUp list">
+        <option value="all">All lists</option>
+        <option value="today">01 — Today</option><option value="week">02 — This Week</option>
+        <option value="waiting">03 — Waiting</option><option value="completed">04 — Completed</option>
+        <option value="later">05 — Later</option><option value="money">06 — Money Control</option>
+        <option value="career">07 — Career</option>
+      </select>
+      <select class="pill-select" id="clickupStatusFilter" aria-label="Filter ClickUp status">
+        <option value="all">All statuses</option><option value="active">Active only</option><option value="done">Completed / closed</option>
+      </select>
+    </div>
+    <div id="clickupTaskRows" class="panel-list"><div class="empty">Connect to ClickUp to view tasks.</div></div>
+  </div>
+  <div class="footer-note" style="margin-top:14px">Integration note: Northstar local tasks and ClickUp tasks remain separate records. No automatic merge or duplicate task creation is performed. The separate ALI app and its local 7-Day Plan / timetable data are not modified by this view.</div>
+</section>
 </div></main></div>
 <div class="modalback" id="modalBack" aria-hidden="true"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" tabindex="-1"><div class="modalhead"><h2 id="modalTitle">Add record</h2><button class="close" id="modalClose" type="button" aria-label="Close dialog">×</button></div><form id="recordForm"><div id="modalFields" class="formgrid"></div><div style="display:flex;justify-content:flex-end;gap:9px;margin-top:20px"><button type="button" class="button" id="modalCancel">Cancel</button><button class="button primary" type="submit">Save record</button></div></form></div></div><div class="modalback" id="documentPickerBack" aria-hidden="true"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="documentPickerTitle" tabindex="-1" style="width:min(720px,100%)"><div class="modalhead"><h2 id="documentPickerTitle">Select application documents</h2><button class="close" id="documentPickerCancel" type="button">×</button></div><p class="muted" style="margin-top:0">Tick the documents you want associated with this scholarship. You can download each file here to upload it into the official scholarship portal.</p><div id="documentPickerRows" style="max-height:55vh;overflow:auto"></div><div style="display:flex;justify-content:flex-end;gap:9px;margin-top:18px"><button type="button" class="button" onclick="closeDocumentPicker()">Cancel</button><button class="button primary" type="button" id="documentPickerSave">Save selected documents</button></div></div></div><div class="toast" id="toast"></div><div class="storage-recovery" id="storageRecovery" hidden role="alert"><strong>Workspace storage needs recovery</strong><p id="storageRecoveryDetail">Northstar could not safely read its saved browser data. Saving is blocked to protect the original data.</p><button class="button primary" type="button" id="downloadStorageRecovery">Download raw recovery copy</button></div>
 <div class="audit-backdrop" id="appAuditPanel" role="dialog" aria-modal="true" aria-labelledby="auditTitle" aria-hidden="true" tabindex="-1"><section class="audit-dialog"><div class="audit-head"><div><div class="eyebrow">NORTHSTAR QUALITY GATE</div><h2 id="auditTitle">Workspace system check</h2><p>Read-only checks for navigation, core controls, browser storage and the secure AI service. AI checks send minimal diagnostic prompts, not your profile or saved records.</p></div><button class="close" id="auditClose" type="button" aria-label="Close system check">×</button></div><div class="audit-summary" id="auditSummary" aria-live="polite">Ready to run checks.</div><div class="audit-results" id="auditResults"><div class="empty">Run the audit to see verified results.</div></div><div class="audit-actions"><button class="button" id="auditCloseBottom" type="button">Close</button><button class="button primary" id="runAuditAgain" type="button">Run checks again</button></div></section></div>
@@ -892,74 +939,8 @@ navigate('overview');
 // Unified ALI ClickUp Operations module (read-only).
 (() => {
   "use strict";
-
-  if (document.getElementById("page-clickup")) return;
-
   const KEY_NAME = "northstar_clickup_access_key_session";
-  const nav = document.getElementById("nav");
-  const content = document.querySelector(".content");
-  if (!nav || !content) return;
-
-  const navButton = document.createElement("button");
-  navButton.type = "button";
-  navButton.dataset.page = "clickup";
-  navButton.innerHTML = '<span class="ico">↗</span>ClickUp Operations';
-  nav.appendChild(navButton);
-
-  const page = document.createElement("section");
-  page.className = "page";
-  page.id = "page-clickup";
-  page.innerHTML = `
-    <div class="pagehead">
-      <div class="eyebrow">ALI OPERATIONS · LIVE CLICKUP VIEW</div>
-      <h1>ClickUp Operations</h1>
-      <p>One read-only view of your existing seven ClickUp lists, alongside Northstar's personal workspace.</p>
-    </div>
-    <div class="notice">
-      ClickUp remains the source of truth for these lists. This page only reads tasks; it cannot create, edit, complete, archive or move ClickUp tasks.
-    </div>
-    <div class="card" id="clickupConnectionCard">
-      <div class="sectionhead">
-        <div><h2>Secure connection</h2><p>The access key is held in this browser tab's session storage only.</p></div>
-        <span class="tag" id="clickupConnectionState">Not connected</span>
-      </div>
-      <div class="inlineform">
-        <input id="clickupAccessKey" type="password" autocomplete="off" placeholder="Enter Command Center access key" aria-label="Command Center access key">
-        <button class="button primary" id="clickupConnect" type="button">Connect</button>
-        <button class="button" id="clickupRefresh" type="button">Refresh</button>
-        <button class="button" id="clickupDisconnect" type="button">Disconnect</button>
-      </div>
-      <div id="clickupConnectionMessage" class="footer-note" role="status" aria-live="polite">No key is stored in Northstar's main workspace backup.</div>
-    </div>
-    <div class="grid metrics" id="clickupMetrics" style="margin-top:16px">
-      <div class="card"><div class="metric-top">Total tasks loaded</div><div class="metric-num" id="clickupTotal">—</div><div class="metric-foot">Across seven lists</div></div>
-      <div class="card"><div class="metric-top">Active tasks</div><div class="metric-num" id="clickupActive">—</div><div class="metric-foot">Not completed or closed</div></div>
-      <div class="card"><div class="metric-top">Overdue tasks</div><div class="metric-num" id="clickupOverdue">—</div><div class="metric-foot">Past due date</div></div>
-      <div class="card"><div class="metric-top">Lists connected</div><div class="metric-num" id="clickupListCount">—</div><div class="metric-foot">Today through Career</div></div>
-    </div>
-    <div class="card" style="margin-top:16px">
-      <div class="sectionhead"><div><h2>Task explorer</h2><p id="clickupUpdatedAt">Connect to load your ClickUp records.</p></div><span class="tag">Read only</span></div>
-      <div class="toolbar">
-        <input class="pill-select" id="clickupSearch" type="search" placeholder="Search task names" aria-label="Search ClickUp tasks">
-        <select class="pill-select" id="clickupListFilter" aria-label="Filter ClickUp list">
-          <option value="all">All lists</option>
-          <option value="today">01 — Today</option><option value="week">02 — This Week</option>
-          <option value="waiting">03 — Waiting</option><option value="completed">04 — Completed</option>
-          <option value="later">05 — Later</option><option value="money">06 — Money Control</option>
-          <option value="career">07 — Career</option>
-        </select>
-        <select class="pill-select" id="clickupStatusFilter" aria-label="Filter ClickUp status">
-          <option value="all">All statuses</option><option value="active">Active only</option><option value="done">Completed / closed</option>
-        </select>
-      </div>
-      <div id="clickupTaskRows" class="panel-list"><div class="empty">Connect to ClickUp to view tasks.</div></div>
-    </div>
-    <div class="footer-note" style="margin-top:14px">
-      Integration note: Northstar's existing local tasks and ClickUp tasks remain separate records. No automatic merge or duplicate task creation is performed. The separate ALI app and its local 7-Day Plan / timetable data are not modified by this view.
-    </div>
-  `;
-  content.appendChild(page);
-
+  if (!document.querySelector('#nav button[data-page="clickup"]') || !document.getElementById("page-clickup")) return;
   const $ = id => document.getElementById(id);
   let snapshot = null;
   let loading = false;
