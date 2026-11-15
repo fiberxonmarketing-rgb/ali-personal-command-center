@@ -33,6 +33,27 @@ function jsonFromText(text) {
   throw new Error("AI returned an unreadable response. Please try again.");
 }
 
+function posterPrompt({ text, profile }) {
+  const profileText = JSON.stringify(profile || {});
+  return `You are Northstar's full job-poster reader. Candidate profile (JSON): ${profileText}
+Analyze the ENTIRE attached job poster image and any pasted text. Read all visible text, including small print, tables, Urdu and English. Extract one JSON object for EACH distinct job role or vacancy row. Do not stop after the headline.
+Return ONLY a JSON array. Each object must contain:
+opportunity_type, designation, company, email, phone, application_link, source_url, deadline, vacancies, max_age, experience_years, education, location, salary, responsibilities, required_skills, other_details, unrecognized_text, field_confidence.
+field_confidence must contain numeric 0 to 1 values for role, company, email, phone, application_link, deadline, education, experience_years, location and salary.
+Rules:
+- Never invent missing values. Use empty strings for unknown text and null for unknown numeric values.
+- Preserve exact email addresses and phone numbers; normalize OCR spacing only when certain.
+- Extract ALL role titles from tables, including Urdu titles; translate to clear English but preserve original wording in other_details or unrecognized_text.
+- Extract vacancies, scale/grade, age, education, experience, gender restrictions, domicile, quota, fee, application steps, addresses, website, dates and all requirements.
+- Put details that do not fit a named field in other_details. Put unreadable or unclassified wording in unrecognized_text; never discard it.
+- Do not call email, URL or date verified just because it appears in the poster.
+- If poster text conflicts with pasted text, preserve both and explain the conflict in other_details.
+- Use field_confidence to show extraction clarity; use 0 for missing.
+- For government vacancy tables, return one item per distinct designation and keep each row's seats and qualifications with that role.
+Pasted poster text / OCR / extra notes:
+${String(text || "").slice(0, 18000)}`;
+}
+
 function promptFor({ action, mode, text, query, profile }) {
   const profileText = JSON.stringify(profile || {
     currentStudy: "BBIT at Virtual University of Pakistan",
@@ -105,17 +126,25 @@ export default async function handler(req, res) {
   }
   try {
     const body = typeof req.body === "string" ? JSON.parse(req.body) : (req.body || {});
-    const action = body.action === "search" ? "search" : "analyze";
+    const action = ["search", "poster"].includes(body.action) ? body.action : "analyze";
     const mode = ["mixed", "job", "scholarship"].includes(body.mode) ? body.mode : "mixed";
     const text = clean(body.text, MAX_TEXT);
     const query = clean(body.query, 1000);
     if (action === "analyze" && !text) return res.status(400).json({ ok: false, error: "Paste one or more adverts or a table first." });
+    const posterImage = body.posterImage && typeof body.posterImage === "object" ? body.posterImage : null;
+    const imageData = String(posterImage?.data || "").replace(/^data:image\/(?:jpeg|png|webp);base64,/i, "");
+    const imageMime = ["image/jpeg", "image/png", "image/webp"].includes(posterImage?.mimeType) ? posterImage.mimeType : "";
+    if (action === "poster" && !text && !imageData) return res.status(400).json({ ok: false, error: "Upload a poster image or paste poster text." });
+    if (action === "poster" && imageData && (!imageMime || imageData.length > 3900000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(imageData))) return res.status(400).json({ ok: false, error: "Poster image is invalid or too large. Try a smaller PNG, JPG or WEBP." });
     if (action === "search" && !query) return res.status(400).json({ ok: false, error: "Enter a job or scholarship search query first." });
 
     const selectedModel = MODEL;
+    const prompt = action === "poster" ? posterPrompt({ text, profile: body.profile }) : promptFor({ action, mode, text, query, profile: body.profile });
+    const parts = [{ text: prompt }];
+    if (action === "poster" && imageData) parts.push({ inline_data: { mime_type: imageMime, data: imageData } });
     const request = {
-      contents: [{ role: "user", parts: [{ text: promptFor({ action, mode, text, query, profile: body.profile }) }] }],
-      generationConfig: action === "search" ? { temperature: 0.15 } : { temperature: 0.15, responseMimeType: "application/json" }
+      contents: [{ role: "user", parts }],
+      generationConfig: { temperature: action === "poster" ? 0.1 : 0.15, responseMimeType: "application/json" }
     };
     if (action === "search") request.tools = [{ google_search: {} }];
     const upstream = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(MODEL) + ":generateContent", {
