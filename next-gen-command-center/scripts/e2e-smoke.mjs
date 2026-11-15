@@ -449,6 +449,37 @@ try {
     document.querySelector("[data-priority-override]")?.dataset.priorityOverride
   ]), "90");
 
+  // Projects 2.0: create a project, link a task, upload a real local file and download it again.
+  await page.locator('#nav button[data-page="projects"]').click();
+  await page.locator('#page-projects [data-add="project"]').click();
+  await page.locator('#modalFields [name="name"]').fill("E2E Project Workspace");
+  await page.locator('#modalFields [name="status"]').selectOption({ label: "In progress" });
+  await page.locator('#modalFields [name="progress"]').fill("0");
+  await page.locator('#modalFields [name="outcome"]').fill("Verify integrated project workflows");
+  await page.locator('#modalFields [name="nextAction"]').fill("Complete project smoke checks");
+  await page.locator('#recordForm button[type="submit"]').click();
+  await page.locator("#modalBack").waitFor({ state: "hidden" });
+  assert.match(await page.locator("#projectWorkspace").innerText(), /E2E Project Workspace/);
+
+  await page.locator('#projectWorkspace [data-add-project-task]').first().click();
+  await page.locator('#modalFields [name="title"]').fill("E2E Linked Project Task");
+  await page.locator('#modalFields [name="category"]').selectOption({ label: "Quick Win" });
+  await page.locator('#modalFields [name="priority"]').selectOption({ label: "High" });
+  await page.locator('#modalFields [name="nextAction"]').fill("Verify project-task relationship");
+  assert.equal(await page.locator('#modalFields [name="projectId"]').inputValue(), await page.locator('#projectWorkspace [data-add-project-task]').first().getAttribute("data-add-project-task"));
+  await page.locator('#recordForm button[type="submit"]').click();
+  await page.locator("#modalBack").waitFor({ state: "hidden" });
+  assert.match(await page.locator("#projectWorkspace").innerText(), /E2E Linked Project Task/);
+
+  const projectUpload = page.locator('#projectWorkspace [data-project-upload]').first();
+  await projectUpload.setInputFiles({ name: "northstar-project-e2e.txt", mimeType: "text/plain", buffer: Buffer.from("Northstar project binary round-trip fixture.") });
+  await page.locator("#projectWorkspace").getByText("northstar-project-e2e", { exact: true }).waitFor();
+  const projectDownloadPromise = page.waitForEvent("download");
+  await page.locator('#projectWorkspace [data-project-download]').first().click();
+  const projectDownload = await projectDownloadPromise;
+  assert.equal(projectDownload.suggestedFilename(), "northstar-project-e2e.txt");
+  assert.equal(readFileSync(await projectDownload.path(), "utf8"), "Northstar project binary round-trip fixture.");
+
   // Discipline check-ins link across task, course and project; system log records CRUD.
   assert.notEqual(await page.locator("#disciplineDate").inputValue(), "");
   await page.locator("#disciplineMetric").selectOption("Learning");
@@ -540,37 +571,6 @@ try {
   await page.locator("#searchJobsOnline").click();
   await page.getByText("Free search fallback", { exact: false }).waitFor();
   assert.match(await page.locator("#aiOpportunityOutput a").getAttribute("href"), /^https:\/\/www\.google\.com\/search\?q=/);
-
-  // Projects 2.0: create a project, link a task, upload a real local file and download it again.
-  await page.locator('#nav button[data-page="projects"]').click();
-  await page.locator('#page-projects [data-add="project"]').click();
-  await page.locator('#modalFields [name="name"]').fill("E2E Project Workspace");
-  await page.locator('#modalFields [name="status"]').selectOption({ label: "In progress" });
-  await page.locator('#modalFields [name="progress"]').fill("0");
-  await page.locator('#modalFields [name="outcome"]').fill("Verify integrated project workflows");
-  await page.locator('#modalFields [name="nextAction"]').fill("Complete project smoke checks");
-  await page.locator('#recordForm button[type="submit"]').click();
-  await page.locator("#modalBack").waitFor({ state: "hidden" });
-  assert.match(await page.locator("#projectWorkspace").innerText(), /E2E Project Workspace/);
-
-  await page.locator('#projectWorkspace [data-add-project-task]').first().click();
-  await page.locator('#modalFields [name="title"]').fill("E2E Linked Project Task");
-  await page.locator('#modalFields [name="category"]').selectOption({ label: "Quick Win" });
-  await page.locator('#modalFields [name="priority"]').selectOption({ label: "High" });
-  await page.locator('#modalFields [name="nextAction"]').fill("Verify project-task relationship");
-  assert.equal(await page.locator('#modalFields [name="projectId"]').inputValue(), await page.locator('#projectWorkspace [data-add-project-task]').first().getAttribute("data-add-project-task"));
-  await page.locator('#recordForm button[type="submit"]').click();
-  await page.locator("#modalBack").waitFor({ state: "hidden" });
-  assert.match(await page.locator("#projectWorkspace").innerText(), /E2E Linked Project Task/);
-
-  const projectUpload = page.locator('#projectWorkspace [data-project-upload]').first();
-  await projectUpload.setInputFiles({ name: "northstar-project-e2e.txt", mimeType: "text/plain", buffer: Buffer.from("Northstar project binary round-trip fixture.") });
-  await page.locator("#projectWorkspace").getByText("northstar-project-e2e", { exact: true }).waitFor();
-  const projectDownloadPromise = page.waitForEvent("download");
-  await page.locator('#projectWorkspace [data-project-download]').first().click();
-  const projectDownload = await projectDownloadPromise;
-  assert.equal(projectDownload.suggestedFilename(), "northstar-project-e2e.txt");
-  assert.equal(readFileSync(await projectDownload.path(), "utf8"), "Northstar project binary round-trip fixture.");
 
   // Money Control 2.0: savings target/contribution and emergency-fund persistence.
   await page.locator('#nav button[data-page="money"]').click();
