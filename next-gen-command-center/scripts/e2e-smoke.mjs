@@ -663,7 +663,7 @@ try {
 
   // Full poster analyzer sends the image to the vision endpoint and exposes missing text for review.
   await page.locator('#nav button[data-page="career"]').click();
-  const tinyPng = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8//8/AwMDEwMDAwMDAwAkBgMB/DXemwAAAABJRU5ErkJggg==", "base64");
+  const tinyPng = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAfUlEQVR42u3aoQ2AQAwF0DvCCIyAuBEY4xSa0dAoxmCEEwyDQ+E40+R91VS0eUll81RqipwhBU94wPhW97X3GtrO9bNf6tFrxbxsTggAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIFCy52+Af3kAeWEHmaqrnbQAAAAASUVORK5CYII=", "base64");
   await page.locator("#posterFiles").setInputFiles({ name: "express-news-poster.png", mimeType: "image/png", buffer: tinyPng });
   await page.locator("#posterExtraText").fill("Additional poster note: apply by email with CV.");
   await page.locator("#analyzeFullPosters").click();
