@@ -126,7 +126,10 @@ try {
   await page.locator('#nav button[data-page="clickup"]').click();
   await page.locator("#clickupAccessKey").fill("test-access-key");
   await page.locator("#clickupConnect").click();
-  await page.locator("#clickupTaskRows").getByText("Mock ClickUp Task", { exact: true }).waitFor();
+  await page.waitForTimeout(750);
+  const clickupDiagnostics = await page.evaluate(() => ({ state: document.getElementById("clickupConnectionState")?.innerText, message: document.getElementById("clickupConnectionMessage")?.innerText, total: document.getElementById("clickupTotal")?.innerText, rows: document.getElementById("clickupTaskRows")?.innerText }));
+  assert.match(clickupDiagnostics.message || "", /Connected/i, "ClickUp mock connection did not complete: " + JSON.stringify(clickupDiagnostics) + " · page errors: " + pageErrors.join(" | ") + " · request failures: " + requestFailures.join(" | "));
+  assert.match(clickupDiagnostics.rows || "", /Mock ClickUp Task/);
   assert.equal(await page.locator("#clickupTotal").innerText(), "2");
   assert.equal(await page.locator("#clickupActive").innerText(), "1");
   assert.equal(await page.locator("#clickupListCount").innerText(), "7");
