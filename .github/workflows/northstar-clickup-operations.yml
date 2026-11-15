@@ -1,0 +1,39 @@
+name: Northstar ClickUp Operations Safety
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "next-gen-command-center/api/command-center.js"
+      - "next-gen-command-center/clickup-operations.js"
+      - "next-gen-command-center/scripts/clickup-api-safety-test.mjs"
+      - "next-gen-command-center/index.html"
+      - ".github/workflows/northstar-clickup-operations.yml"
+  push:
+    branches: [feat/northstar-ali-unified-command-center]
+    paths:
+      - "next-gen-command-center/api/command-center.js"
+      - "next-gen-command-center/clickup-operations.js"
+      - "next-gen-command-center/scripts/clickup-api-safety-test.mjs"
+      - "next-gen-command-center/index.html"
+      - ".github/workflows/northstar-clickup-operations.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  clickup-operations-safety:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate API syntax
+        run: node --check next-gen-command-center/api/command-center.js
+      - name: Run mocked ClickUp API safety tests
+        run: node next-gen-command-center/scripts/clickup-api-safety-test.mjs
