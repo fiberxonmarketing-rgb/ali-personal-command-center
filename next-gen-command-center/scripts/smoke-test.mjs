@@ -7,7 +7,7 @@ const api = readFileSync(new URL("../api/gemini-analyze.js", import.meta.url), "
 const legacyGoogleAuth = readFileSync(new URL("../../api/google/auth.js", import.meta.url), "utf8");
 const legacyGoogleCallback = readFileSync(new URL("../../api/google/callback.js", import.meta.url), "utf8");
 const scriptStart = html.lastIndexOf("<script>");
-const scriptEnd = html.lastIndexOf("</script>");
+const scriptEnd = html.indexOf("</script>", scriptStart);
 assert.ok(scriptStart >= 0 && scriptEnd > scriptStart, "main inline script exists");
 const clientScript = html.slice(scriptStart + "<script>".length, scriptEnd);
 
