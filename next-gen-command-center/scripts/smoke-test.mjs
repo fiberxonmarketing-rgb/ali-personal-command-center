@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const planningModule = readFileSync(new URL("../ali-planning.js", import.meta.url), "utf8");
+const aliImportModule = readFileSync(new URL("../ali-import.js", import.meta.url), "utf8");
 const api = readFileSync(new URL("../api/gemini-analyze.js", import.meta.url), "utf8");
 const legacyGoogleAuth = readFileSync(new URL("../../api/google/auth.js", import.meta.url), "utf8");
 const legacyGoogleCallback = readFileSync(new URL("../../api/google/callback.js", import.meta.url), "utf8");
@@ -13,6 +14,7 @@ const clientScript = html.slice(scriptStart + "<script>".length, scriptEnd);
 
 new Function(clientScript);
 new Function(planningModule);
+new Function(aliImportModule);
 new Function(api.replace("export default async function handler", "async function handler"));
 
 const dateNormalizerMatch = clientScript.match(/function normalizeImportedDate\(v\)\{[\s\S]*?\}\nfunction setSpreadsheetStatus/);
@@ -59,6 +61,10 @@ let missingDirectoryRejected = false;
 try { await zipTools.readNorthstarZip(localOnlyZipBuffer.slice(0, localOnlyZipEnd)); } catch (error) { missingDirectoryRejected = /directory is missing or malformed/i.test(error.message); }
 
 const checks = [
+  ["ALI migration UI is loaded by the combined app", html.includes('<script src="/ali-import.js"></script>')],
+  ["ALI migration preserves the source JSON and excludes starter samples by default", aliImportModule.includes("sourceData:s") && aliImportModule.includes("defaultFlags(s)") && aliImportModule.includes("aliIncludeDefaults")],
+  ["ALI migration maps money, waiting, scholarships, career, learning, growth, timetable and archive", ["transactions","followUps","scholarships","jobs","courses","projects","timetableLog","systemLogs"].every(key => aliImportModule.includes(key))],
+  ["ALI migration prevents duplicate import fingerprints", aliImportModule.includes("meta?.fingerprint===fp") && html.includes('fingerprint: String(plan.fingerprint || "")')],
   ["ALI planning module is syntax-valid and loaded by the combined app", html.includes('<script src="/ali-planning.js"></script>') && planningModule.includes("RIGHT NOW / NEXT") && planningModule.includes('data-page="weekplan"')],
   ["rolling seven-day plan references existing task IDs instead of copying tasks", html.includes("weekPlan:[]") && planningModule.includes("taskId:task.id") && planningModule.includes("s.weekPlan.filter(x=>String(x.taskId)!==String(task.id))")],
   ["editable PKT timetable rejects overlapping blocks and stores daily progress", html.includes("timetable:ALI_DEFAULT_TIMETABLE") && planningModule.includes("function overlaps") && planningModule.includes("timetableLog")],
