@@ -113,6 +113,9 @@ try {
   await page.locator("#page-overview").waitFor({ state: "visible" });
   assert.match(await page.title(), /Northstar/i);
 
+  // The ClickUp module is loaded as an additive external script after the base SPA.
+  await page.locator('#nav button[data-page="clickup"]').waitFor({ state: "attached" });
+
   // All primary navigation destinations open and set the expected active page.
   const navPages = await page.locator("#nav button[data-page]").evaluateAll(nodes => nodes.map(n => n.dataset.page));
   assert.equal(navPages.length, 11);
