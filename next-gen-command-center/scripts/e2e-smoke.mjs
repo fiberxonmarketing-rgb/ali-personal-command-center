@@ -5,9 +5,11 @@ import { chromium } from "playwright";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const planningModule = readFileSync(new URL("../ali-planning.js", import.meta.url), "utf8");
+const aliImportModule = readFileSync(new URL("../ali-import.js", import.meta.url), "utf8");
 const server = createServer((req, res) => {
   if (req.url === "/healthz") { res.writeHead(200); res.end("ok"); return; }
   if (req.url === "/ali-planning.js") { res.writeHead(200, { "content-type": "application/javascript; charset=utf-8", "cache-control": "no-store" }); res.end(planningModule); return; }
+  if (req.url === "/ali-import.js") { res.writeHead(200, { "content-type": "application/javascript; charset=utf-8", "cache-control": "no-store" }); res.end(aliImportModule); return; }
   res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
   res.end(html);
 });
@@ -106,6 +108,43 @@ await page.route("**/api/opportunities**", async route => {
 });
 try {
   await page.goto(origin, { waitUntil: "domcontentloaded" });
+  await page.locator("#page-overview").waitFor({ state: "visible" });
+  // ALI migration: preview, import, and preservation of the original snapshot.
+  await page.locator('#nav button[data-page="data"]').click();
+  await page.locator("#aliImportCard").waitFor({ state: "visible" });
+  const aliFixture = {
+    theme: "dark",
+    localTasks: [{ id: "ali-fixture-task", text: "ALI imported task", priority: "high" }],
+    money: { income: 20000, expenses: [{ id: "ali-exp-1", title: "ALI course fee", amount: 1000 }], receivables: [{ id: "ali-rec-1", person: "Test contact", reason: "Project payment", amount: 5000, status: "pending" }], payables: [] },
+    waiting: [{ id: "ali-wait-1", person: "Test contact", expected: "Project payment update", amount: 5000, nextFollowup: "2026-11-20", status: "waiting" }],
+    scholarships: [{ id: "ali-sch-1", name: "Test undergraduate scholarship", deadline: "2027-01-01", status: "queued", notes: "Fixture" }],
+    career: [{ id: "ali-career-1", position: "Junior Admin", company: "Test Employer", stage: "researching", notes: "Fixture" }],
+    learning: { lessons: [{ id: "QA-01", title: "Excel basics", status: "in_progress", dateCompleted: null }] },
+    growth: { title: "ALI portfolio project", steps: [{ id: "ali-growth-1", text: "Create one portfolio sample", done: false }] },
+    timetable: [{ id: "tb-fixture", start: "09:00", end: "09:30", label: "ALI study block" }],
+    dailyLog: { "2026-11-15": { blocks: { "tb-fixture": "completed" }, checkin: true } },
+    archive: [{ id: "ali-archive-1", title: "Old completed item", category: "TASK", date: "2026-11-10" }],
+    weeklyPlan: { oldChecklist: true }
+  };
+  await page.locator("#aliImportJson").fill(JSON.stringify(aliFixture));
+  await page.locator("#aliPreviewButton").click();
+  assert.match(await page.locator("#aliImportPreview").innerText(), /Ready to import/);
+  page.once("dialog", dialog => dialog.accept());
+  await page.locator("#aliImportButton").click();
+  const aliImported = await page.evaluate(() => JSON.parse(localStorage.getItem("northstar-command-center-v1") || "{}"));
+  assert.equal(aliImported.tasks.filter(t => t.title === "ALI imported task").length, 1);
+  assert.ok(aliImported.transactions.some(t => t.title === "ALI historical income total (aggregate)"));
+  assert.ok(aliImported.jobs.some(j => j.role === "Junior Admin"));
+  assert.ok(aliImported.scholarships.some(x => x.name === "Test undergraduate scholarship"));
+  assert.ok(aliImported.courses.some(x => x.name === "QA Learning Roadmap (ALI)"));
+  assert.ok(aliImported.projects.some(x => x.name === "ALI portfolio project"));
+  assert.ok(aliImported.followUps.some(x => x.title === "Project payment update"));
+  assert.equal(aliImported.timetable[0].label, "ALI study block");
+  assert.equal(Object.values(aliImported.timetableLog["2026-11-15"] || {})[0], "completed");
+  assert.equal(aliImported.aliImportedData.weeklyPlan.oldChecklist, true, "legacy weekly plan was not retained in source snapshot");
+  assert.ok(aliImported.aliImportMeta.fingerprint, "import fingerprint was not retained");
+  await page.evaluate(() => localStorage.removeItem("northstar-command-center-v1"));
+  await page.reload({ waitUntil: "domcontentloaded" });
   await page.locator("#page-overview").waitFor({ state: "visible" });
   assert.match(await page.title(), /Northstar/i);
 
