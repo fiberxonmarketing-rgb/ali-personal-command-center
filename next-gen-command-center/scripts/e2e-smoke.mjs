@@ -355,7 +355,7 @@ try {
   const messyJobs = await page.evaluate(() => JSON.parse(localStorage.getItem("northstar-command-center-v1")).jobs);
   const messyJob = messyJobs.find(job => job.sourceImage === "express-messy-poster.png");
   assert.match(messyJob.role, /Digital Content Producer & Strategist/);
-  assert.equal(messyJob.company, "EXPRESS NEWS");
+  assert.equal(messyJob.company, "Express News");
   assert.match(messyJob.responsibilities, /content calendar/);
   assert.match(messyJob.requiredSkills, /scriptwriting skills/);
   assert.equal(messyJob.location, "Karachi");
