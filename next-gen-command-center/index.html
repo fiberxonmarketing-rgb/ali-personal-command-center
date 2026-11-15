@@ -251,10 +251,10 @@ const ALI_DEFAULT_TIMETABLE=[
 ["15:30","16:15","Travel / transition"],["16:15","18:00","Rest + home responsibilities"],["18:15","19:00","Exercise / wellbeing"],
 ["19:00","21:00","Main personal priority / career / portfolio"],["21:00","03:00","Sleep"]
 ].map((x,i)=>({id:"ali-tb-"+(i+1),start:x[0],end:x[1],label:x[2]}));
-const defaults={profile:{education:'',currentStudy:'',semester:'',location:'',experience:'',skills:'',preferredRoles:''},tasks:[],transactions:[],jobs:[],scholarships:[],courses:[],projects:[],documents:[],pfInvestments:[],reviews:{},priorityOverrides:{},learningGoalMinutes:120,learningSessions:[],learningTimer:null,learningSelectedCourseId:'',bankAlertReviews:[],pfStatements:[],courseResources:[],disciplineEntries:[],systemLogs:[],monthlySavingsTarget:0,monthlySavingsContributions:[],emergencyFundTarget:0,emergencyFundBalance:0,weekPlan:[],timetable:ALI_DEFAULT_TIMETABLE,timetableLog:{},followUps:[]};
+const defaults={profile:{education:'',currentStudy:'',semester:'',location:'',experience:'',skills:'',preferredRoles:''},tasks:[],transactions:[],jobs:[],scholarships:[],courses:[],projects:[],documents:[],pfInvestments:[],reviews:{},priorityOverrides:{},learningGoalMinutes:120,learningSessions:[],learningTimer:null,learningSelectedCourseId:'',bankAlertReviews:[],pfStatements:[],courseResources:[],disciplineEntries:[],systemLogs:[],monthlySavingsTarget:0,monthlySavingsContributions:[],emergencyFundTarget:0,emergencyFundBalance:0,weekPlan:[],timetable:ALI_DEFAULT_TIMETABLE,timetableLog:{},followUps:[],aliImportedData:null,aliImportMeta:null};
 let storageLoadError=null,rawStorageSnapshot=null;
 let state=loadState(),activePage='overview',formType=null,editingId=null,modalReturnFocus=null,documentPickerReturnFocus=null,auditReturnFocus=null;
-function loadState(){try{rawStorageSnapshot=localStorage.getItem(KEY);const parsed=JSON.parse(rawStorageSnapshot||'{}');if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw new Error('Saved workspace data is not a JSON object.');for(const k of ['tasks','transactions','jobs','scholarships','courses','projects','documents','learningSessions','bankAlertReviews','pfStatements','pfInvestments','monthlySavingsContributions','courseResources','disciplineEntries','systemLogs','weekPlan','timetable','followUps'])if(Object.prototype.hasOwnProperty.call(parsed,k)&&!Array.isArray(parsed[k]))throw new Error('Saved workspace collection "'+k+'" is not an array.');if(Object.prototype.hasOwnProperty.call(parsed,'profile')&&(!parsed.profile||typeof parsed.profile!=='object'||Array.isArray(parsed.profile)))throw new Error('Saved workspace profile is not an object.');if(Object.prototype.hasOwnProperty.call(parsed,'timetableLog')&&(!parsed.timetableLog||typeof parsed.timetableLog!=='object'||Array.isArray(parsed.timetableLog)))throw new Error('Saved timetable log is not an object.');if(Object.prototype.hasOwnProperty.call(parsed,'reviews')&&(!parsed.reviews||typeof parsed.reviews!=='object'||Array.isArray(parsed.reviews)))throw new Error('Saved workspace reviews are not an object.');return {...structuredClone(defaults),...parsed}}catch(e){storageLoadError=e;return structuredClone(defaults)}}
+function loadState(){try{rawStorageSnapshot=localStorage.getItem(KEY);const parsed=JSON.parse(rawStorageSnapshot||'{}');if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw new Error('Saved workspace data is not a JSON object.');for(const k of ['tasks','transactions','jobs','scholarships','courses','projects','documents','learningSessions','bankAlertReviews','pfStatements','pfInvestments','monthlySavingsContributions','courseResources','disciplineEntries','systemLogs','weekPlan','timetable','followUps'])if(Object.prototype.hasOwnProperty.call(parsed,k)&&!Array.isArray(parsed[k]))throw new Error('Saved workspace collection "'+k+'" is not an array.');if(Object.prototype.hasOwnProperty.call(parsed,'profile')&&(!parsed.profile||typeof parsed.profile!=='object'||Array.isArray(parsed.profile)))throw new Error('Saved workspace profile is not an object.');if(Object.prototype.hasOwnProperty.call(parsed,'timetableLog')&&(!parsed.timetableLog||typeof parsed.timetableLog!=='object'||Array.isArray(parsed.timetableLog)))throw new Error('Saved timetable log is not an object.');if(Object.prototype.hasOwnProperty.call(parsed,'reviews')&&(!parsed.reviews||typeof parsed.reviews!=='object'||Array.isArray(parsed.reviews)))throw new Error('Saved workspace reviews are not an object.');if(Object.prototype.hasOwnProperty.call(parsed,'aliImportedData')&&parsed.aliImportedData!==null&&(!parsed.aliImportedData||typeof parsed.aliImportedData!=='object'||Array.isArray(parsed.aliImportedData)))throw new Error('Saved ALI import is not an object.');if(Object.prototype.hasOwnProperty.call(parsed,'aliImportMeta')&&parsed.aliImportMeta!==null&&(!parsed.aliImportMeta||typeof parsed.aliImportMeta!=='object'||Array.isArray(parsed.aliImportMeta)))throw new Error('Saved ALI import metadata is not an object.');return {...structuredClone(defaults),...parsed}}catch(e){storageLoadError=e;return structuredClone(defaults)}}
 function save(){if(storageLoadError){toast('Workspace storage could not be read safely. Saving is blocked to protect existing data. Download the raw recovery copy if available, then reload after resolving browser storage access.');return false}try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){toast('Could not save workspace data. Export a backup and free browser storage before continuing.');console.error('Northstar storage save failed',e);return false}try{renderAll()}catch(e){console.error('Northstar workspace refresh failed after data was saved',e);try{renderTasks()}catch(taskRenderError){console.error('Northstar task list refresh failed',taskRenderError)}toast('Saved successfully. Some panels could not refresh; reload the page to refresh the workspace.')}return true}
 function exportStorageRecovery(){if(rawStorageSnapshot===null){toast('Raw workspace data could not be read. Do not clear browser data; reload after checking browser storage access.');return}download('northstar-storage-recovery-'+todayISO()+'.txt',rawStorageSnapshot,'text/plain;charset=utf-8');toast('Raw workspace recovery copy downloaded. Keep it safe before attempting recovery.')}
 function id(){return Math.random().toString(36).slice(2,10)}
@@ -945,11 +945,19 @@ document.getElementById('scanCombinedDocuments').addEventListener('click',scanCo
 
 window.NorthstarPlanning = {
   getSnapshot: () => ({
-    tasks: structuredClone(state.tasks),
+    tasks: structuredClone(state.tasks || []),
+    transactions: structuredClone(state.transactions || []),
+    jobs: structuredClone(state.jobs || []),
+    scholarships: structuredClone(state.scholarships || []),
+    courses: structuredClone(state.courses || []),
+    projects: structuredClone(state.projects || []),
+    systemLogs: structuredClone(state.systemLogs || []),
     weekPlan: structuredClone(state.weekPlan || []),
     timetable: structuredClone(state.timetable || []),
     timetableLog: structuredClone(state.timetableLog || {}),
-    followUps: structuredClone(state.followUps || [])
+    followUps: structuredClone(state.followUps || []),
+    aliImportedData: structuredClone(state.aliImportedData || null),
+    aliImportMeta: structuredClone(state.aliImportMeta || null)
   }),
   update(patch) {
     if (!patch || typeof patch !== "object" || Array.isArray(patch)) return false;
@@ -992,6 +1000,66 @@ window.NorthstarPlanning = {
     if (!save()) { state = previous; return false; }
     window.dispatchEvent(new Event("northstar:workspace-updated"));
     return true;
+  },
+  importAliData(plan) {
+    if (!plan || typeof plan !== "object" || Array.isArray(plan) || !plan.sourceData || typeof plan.sourceData !== "object" || Array.isArray(plan.sourceData)) {
+      return { ok: false, error: "ALI import data is invalid." };
+    }
+    const previous = structuredClone(state);
+    const norm = value => String(value || "").trim().toLowerCase().replace(/\\s+/g, " ");
+    const signatures = {
+      tasks: x => norm(x.title),
+      transactions: x => [x.type, norm(x.title), Number(x.amount) || 0, x.date || ""].join("|"),
+      jobs: x => [norm(x.role), norm(x.company)].join("|"),
+      scholarships: x => norm(x.name),
+      courses: x => norm(x.name),
+      projects: x => norm(x.name),
+      followUps: x => [norm(x.title), norm(x.person), x.dueDate || ""].join("|")
+    };
+    const added = {};
+    for (const key of Object.keys(signatures)) {
+      if (!Array.isArray(plan[key])) { state = previous; return { ok: false, error: "ALI import has an invalid " + key + " section." }; }
+      const exists = new Set((state[key] || []).map(signatures[key]));
+      const ids = new Set((state[key] || []).map(x => String(x.id)));
+      const incoming = [];
+      for (const record of plan[key]) {
+        if (!record || typeof record !== "object" || Array.isArray(record)) continue;
+        const sig = signatures[key](record);
+        if (!sig || exists.has(sig)) continue;
+        const copy = structuredClone(record);
+        if (!/^[A-Za-z0-9_-]{1,100}$/.test(String(copy.id || "")) || ids.has(String(copy.id))) copy.id = id();
+        ids.add(String(copy.id)); exists.add(sig); incoming.push(copy);
+      }
+      state[key] = incoming.concat(state[key] || []);
+      added[key] = incoming.length;
+    }
+    if (!Array.isArray(plan.systemLogs)) { state = previous; return { ok: false, error: "ALI import has an invalid archive section." }; }
+    const existingLogKeys = new Set((state.systemLogs || []).map(x => [x.action, x.entity, x.detail, x.at].join("|")));
+    const archiveLogs = plan.systemLogs.filter(x => x && !existingLogKeys.has([x.action, x.entity, x.detail, x.at].join("|"))).map(x => ({ ...structuredClone(x), id: id() }));
+    state.systemLogs = archiveLogs.concat(state.systemLogs || []);
+    added.archive = archiveLogs.length;
+    if (plan.replaceTimetable && Array.isArray(plan.timetable) && plan.timetable.length) {
+      state.aliImportMeta = {
+        ...(state.aliImportMeta || {}),
+        previousTimetable: structuredClone(state.timetable || []),
+        previousTimetableLog: structuredClone(state.timetableLog || {})
+      };
+      state.timetable = structuredClone(plan.timetable);
+      state.timetableLog = { ...(state.timetableLog || {}), ...(plan.timetableLog || {}) };
+    }
+    state.aliImportedData = structuredClone(plan.sourceData);
+    state.aliImportMeta = {
+      ...(state.aliImportMeta || {}),
+      source: "ALI Personal Command Center",
+      importedAt: new Date().toISOString(),
+      counts: structuredClone(added),
+      replaceTimetable: !!plan.replaceTimetable,
+      legacyWeeklyPlanPreserved: !!plan.sourceData.weeklyPlan
+    };
+    addSystemLog("Imported ALI Personal Command Center data", "migration", "ali-import", Object.entries(added).map(([k,v]) => k + ": " + v).join(" · "));
+    if (!save()) { state = previous; return { ok: false, error: "Workspace save failed. No ALI import was kept." }; }
+    window.dispatchEvent(new Event("northstar:workspace-updated"));
+    return { ok: true, added };
   },
   setTaskDone(taskId, done) {
     const previous = structuredClone(state);
