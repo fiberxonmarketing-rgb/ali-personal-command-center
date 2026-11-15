@@ -23,12 +23,12 @@ await page.addInitScript(() => {
     recognize: async file => {
       const name = String(file?.name || "");
       const text = name.includes("messy")
-        ? "EXPRESS NEWS\\nWE'RE HIRING!\\nDigital Content\\nProducer\\n& Strategist\\nWe are looking for a creative, news-savvy professional to develop digital content strategies.\\nKey Responsibilities\\nDevelop a digital content strategy and content calendar for social media platforms.\\nIdentify trending news topics and develop strong storytelling angles.\\nRequired Skills & Experience\\nExperience in digital content production, journalism, or social media storytelling.\\nStrong news sense and scriptwriting skills, particularly in Urdu.\\nLocation: Karachi"
+        ? "EXPRESS NEWS\nWE'RE HIRING!\nDigital Content\nProducer\n& Strategist\nWe are looking for a creative, news-savvy professional to develop digital content strategies.\nKey Responsibilities\nDevelop a digital content strategy and content calendar for social media platforms.\nIdentify trending news topics and develop strong storytelling angles.\nRequired Skills & Experience\nExperience in digital content production, journalism, or social media storytelling.\nStrong news sense and scriptwriting skills, particularly in Urdu.\nLocation: Karachi"
         : name.includes("urdu")
-        ? "آئل اینڈ گیس ریگولیٹری اتھارٹی\\nسینئر اسسٹنٹ (S-4) 02 آسامیاں\\nاسسٹنٹ (S-3) 02 آسامیاں\\nڈرائیور (S-2) 01 آسامی\\nآفس اٹینڈنٹ (S-1) 01 آسامی\\nزیادہ سے زیادہ عمر 35 سال\\nدرخواستیں جمع کرانے کی آخری تاریخ 08-11-2026\\nwww.ogra.org.pk"
+        ? "آئل اینڈ گیس ریگولیٹری اتھارٹی\nسینئر اسسٹنٹ (S-4) 02 آسامیاں\nاسسٹنٹ (S-3) 02 آسامیاں\nڈرائیور (S-2) 01 آسامی\nآفس اٹینڈنٹ (S-1) 01 آسامی\nزیادہ سے زیادہ عمر 35 سال\nدرخواستیں جمع کرانے کی آخری تاریخ 08-11-2026\nwww.ogra.org.pk"
         : name.includes("second")
-        ? "Position: Office Assistant\\nCompany: Example Services\\nEmail: careers@example.org\\nPhone: +92 300 1234567\\nApply: https://example.org/jobs/office\\nDeadline: 2026-12-20"
-        : "Position: Customer Support Representative\\nCompany: Northstar Support Ltd\\nEmail: hiring@example.com\\nPhone: +92 321 1234567\\nApply: https://example.com/jobs/csr\\nDeadline: 2026-12-15";
+        ? "Position: Office Assistant\nCompany: Example Services\nEmail: careers@example.org\nPhone: +92 300 1234567\nApply: https://example.org/jobs/office\nDeadline: 2026-12-20"
+        : "Position: Customer Support Representative\nCompany: Northstar Support Ltd\nEmail: hiring@example.com\nPhone: +92 321 1234567\nApply: https://example.com/jobs/csr\nDeadline: 2026-12-15";
       return { data: { text } };
     }
   };
