@@ -235,7 +235,12 @@ button{min-width:48px;min-height:48px}
         <option value="all">All statuses</option><option value="active">Active only</option><option value="done">Completed / closed</option>
       </select>
     </div>
-    <div id="clickupTaskRows" class="panel-list"><div class="empty">Connect to ClickUp to view tasks.</div></div>
+    <div class="toolbar" style="margin-top:9px">
+      <input class="pill-select" id="clickupSnapshotFile" type="file" accept=".json,application/json" aria-label="Choose ClickUp snapshot JSON">
+      <button class="button" id="clickupSnapshotImport" type="button">Import read-only snapshot</button>
+    </div>
+    <div id="clickupSnapshotInfo" class="footer-note" role="status">A saved ClickUp JSON snapshot stays in this browser only. It does not write to ClickUp or duplicate Northstar tasks.</div>
+    <div id="clickupTaskRows" class="panel-list"><div class="empty">Connect to ClickUp or import a snapshot to view tasks.</div></div>
   </div>
   <div class="footer-note" style="margin-top:14px">Integration note: Northstar local tasks and ClickUp tasks remain separate records. No automatic merge or duplicate task creation is performed. The separate ALI app and its local 7-Day Plan / timetable data are not modified by this view.</div>
 </section>
@@ -1080,6 +1085,7 @@ navigate('overview');
 (() => {
   "use strict";
   const KEY_NAME = "northstar_clickup_access_key_session";
+  const SNAPSHOT_STORAGE_KEY = "northstar_clickup_snapshot_v1";
   if (!document.querySelector('#nav button[data-page="clickup"]') || !document.getElementById("page-clickup")) return;
   const $ = id => document.getElementById(id);
   let snapshot = null;
@@ -1110,6 +1116,39 @@ navigate('overview');
     (list.tasks || []).map(task => ({ ...task, __listKey: key, __listName: list.name }))
   );
 
+  function readStoredSnapshot() {
+    try {
+      const raw = localStorage.getItem(SNAPSHOT_STORAGE_KEY);
+      if (!raw) return null;
+      const saved = JSON.parse(raw);
+      if (saved?.schemaVersion !== 1 || !saved?.lists || typeof saved.lists !== "object" || Array.isArray(saved.lists)) return null;
+      const lists = {};
+      for (const [key, list] of Object.entries(saved.lists)) {
+        if (!key || !Array.isArray(list?.tasks)) return null;
+        lists[key] = { id: String(list.id || key), name: String(list.name || key), tasks: list.tasks };
+      }
+      return { ...saved, ok: true, sourceMode: "local-snapshot", lists, taskCount: Object.values(lists).reduce((n, list) => n + list.tasks.length, 0) };
+    } catch { return null; }
+  }
+
+  function normalizeSnapshot(payload) {
+    if (!payload || payload.schemaVersion !== 1 || !Array.isArray(payload.lists)) {
+      throw new Error("Unsupported file. Choose a version 1 ClickUp ALI snapshot JSON.");
+    }
+    const lists = {};
+    for (const list of payload.lists) {
+      const key = String(list?.key || list?.id || "").trim();
+      if (!key || !Array.isArray(list?.tasks) || lists[key]) throw new Error("The snapshot has a missing or duplicate list key, or an invalid task list.");
+      lists[key] = { id: String(list.id || key), name: String(list.name || key), tasks: list.tasks };
+    }
+    if (!Object.keys(lists).length) throw new Error("The snapshot contains no lists.");
+    const count = Object.values(lists).reduce((n, list) => n + list.tasks.length, 0);
+    if (payload.taskCount != null && Number(payload.taskCount) !== count) throw new Error("Snapshot task count does not match the records in the file.");
+    const forbidden = Object.keys(payload).filter(key => /(api[_-]?token|access[_-]?key|password|secret|authorization)/i.test(key));
+    if (forbidden.length) throw new Error("This file appears to contain credential fields. Remove credentials before importing.");
+    return { ...payload, ok: true, sourceMode: "local-snapshot", updatedAt: payload.exportedAt || new Date().toISOString(), lists, taskCount: count };
+  }
+
   function setMessage(message, state = "muted") {
     $("clickupConnectionMessage").textContent = message;
     $("clickupConnectionState").textContent = state === "ok" ? "Connected" : state === "loading" ? "Connecting" : state === "error" ? "Connection issue" : "Not connected";
@@ -1124,14 +1163,14 @@ navigate('overview');
     $("clickupListCount").textContent = Object.keys(snapshot?.lists || {}).length.toString();
     const updated = snapshot?.updatedAt ? new Date(snapshot.updatedAt) : null;
     $("clickupUpdatedAt").textContent = updated && !Number.isNaN(updated.getTime())
-      ? "Last refreshed " + new Intl.DateTimeFormat("en-PK", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Karachi" }).format(updated) + " PKT"
-      : "Connect to load your ClickUp records.";
+      ? (snapshot?.sourceMode === "local-snapshot" ? "Imported snapshot · " : "Last refreshed ") + new Intl.DateTimeFormat("en-PK", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Karachi" }).format(updated) + " PKT"
+      : "Connect or import a ClickUp snapshot to load your records.";
   }
 
   function renderTasks() {
     const host = $("clickupTaskRows");
     if (!snapshot) {
-      host.innerHTML = '<div class="empty">Connect to ClickUp to view tasks.</div>';
+      host.innerHTML = '<div class="empty">Connect to ClickUp or import a snapshot to view tasks.</div>';
       return;
     }
     const query = $("clickupSearch").value.trim().toLowerCase();
@@ -1215,11 +1254,11 @@ navigate('overview');
       }
       const body = await response.json().catch(() => ({}));
       if (!response.ok || !body.ok || !body.lists) {
-        snapshot = null;
+        snapshot = snapshot || readStoredSnapshot();
         renderMetrics();
         renderTasks();
         const message = body.error || (response.status === 401 ? "Access key not accepted." : "ClickUp connection failed.");
-        setMessage(message, "error");
+        setMessage(snapshot ? "Live connection unavailable; showing the saved read-only snapshot. " + message : message, "error");
         return;
       }
       sessionStorage.setItem(KEY_NAME, key);
@@ -1229,10 +1268,11 @@ navigate('overview');
       renderTasks();
       setMessage("Connected. ClickUp tasks are displayed read-only; no task changes are sent.", "ok");
     } catch (error) {
-      snapshot = null;
+      snapshot = snapshot || readStoredSnapshot();
       renderMetrics();
       renderTasks();
-      setMessage(error?.name === "AbortError" ? "ClickUp request timed out. Try Refresh." : "Could not reach the ClickUp endpoint. Check the deployment and try again.", "error");
+      const message = error?.name === "AbortError" ? "ClickUp request timed out. Try Refresh." : "Could not reach the ClickUp endpoint. Check the deployment and try again.";
+      setMessage(snapshot ? "Live connection unavailable; showing the saved read-only snapshot. " + message : message, "error");
     } finally {
       loading = false;
       $("clickupConnect").disabled = false;
@@ -1240,15 +1280,33 @@ navigate('overview');
     }
   }
 
+  $("clickupSnapshotImport").addEventListener("click", async () => {
+    const file = $("clickupSnapshotFile").files?.[0];
+    if (!file) { setMessage("Choose a ClickUp snapshot JSON file first.", "error"); return; }
+    if (file.size > 5 * 1024 * 1024) { setMessage("ClickUp snapshot files must be 5 MB or smaller.", "error"); return; }
+    try {
+      const payload = JSON.parse((await file.text()).replace(/^\\uFEFF/, ""));
+      const imported = normalizeSnapshot(payload);
+      localStorage.setItem(SNAPSHOT_STORAGE_KEY, JSON.stringify(imported));
+      snapshot = imported;
+      renderMetrics();
+      renderTasks();
+      $("clickupSnapshotInfo").textContent = imported.taskCount + " task(s) across " + Object.keys(imported.lists).length + " list(s) saved in this browser only. No ClickUp records were changed.";
+      setMessage("Read-only ClickUp snapshot imported. Live connection remains separate.", "muted");
+    } catch (error) {
+      setMessage(error?.message || "Could not import this ClickUp snapshot.", "error");
+    }
+  });
+
   $("clickupConnect").addEventListener("click", connect);
   $("clickupRefresh").addEventListener("click", connect);
   $("clickupDisconnect").addEventListener("click", () => {
     sessionStorage.removeItem(KEY_NAME);
     $("clickupAccessKey").value = "";
-    snapshot = null;
+    snapshot = readStoredSnapshot();
     renderMetrics();
     renderTasks();
-    setMessage("Disconnected. The session-only access key has been cleared.");
+    setMessage(snapshot ? "Live connection disconnected. Showing the saved read-only snapshot; the session-only key has been cleared." : "Disconnected. The session-only access key has been cleared.");
   });
   ["clickupSearch", "clickupListFilter", "clickupStatusFilter"].forEach(id => {
     $(id).addEventListener(id === "clickupSearch" ? "input" : "change", renderTasks);
@@ -1258,6 +1316,11 @@ navigate('overview');
   if (savedKey) {
     $("clickupAccessKey").value = savedKey;
     setMessage("A key is available for this browser tab. Press Connect or Refresh to load ClickUp.");
+  }
+  snapshot = readStoredSnapshot();
+  if (snapshot) {
+    $("clickupSnapshotInfo").textContent = snapshot.taskCount + " saved task(s) across " + Object.keys(snapshot.lists).length + " list(s) loaded from this browser. No ClickUp records were changed.";
+    setMessage("Showing saved read-only ClickUp snapshot. Live connection is not active.", "muted");
   }
   renderMetrics();
   renderTasks();

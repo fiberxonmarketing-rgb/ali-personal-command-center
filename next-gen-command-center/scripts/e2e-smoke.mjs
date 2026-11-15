@@ -214,7 +214,21 @@ try {
   assert.doesNotMatch(await page.locator("#clickupTaskRows").innerText(), /Mock Completed Task/);
   await page.locator("#clickupDisconnect").click();
   assert.equal(await page.evaluate(() => sessionStorage.getItem("northstar_clickup_access_key_session")), null);
-  assert.match(await page.locator("#clickupTaskRows").innerText(), /Connect to ClickUp/);
+  assert.match(await page.locator("#clickupTaskRows").innerText(), /Connect to ClickUp or import a snapshot/);
+  const clickupSnapshotFixture = {
+    schemaVersion: 1, source: "E2E ClickUp snapshot", exportedAt: "2026-11-14T12:00:00Z", taskCount: 1,
+    lists: [{ id: "list-1", key: "today", name: "01 — TODAY", tasks: [
+      { id: "snapshot-task-1", name: "Snapshot-only ClickUp task", status: { status: "to do" }, priority: { priority: "normal" }, markdown_description: "Snapshot description preserved.", custom_fields: [{ name: "Next Action", type: "short_text", value: "Review the imported record" }] }
+    ] }]
+  };
+  await page.locator("#clickupSnapshotFile").setInputFiles({ name: "clickup-snapshot.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(clickupSnapshotFixture)) });
+  await page.locator("#clickupSnapshotImport").click();
+  assert.match(await page.locator("#clickupTaskRows").innerText(), /Snapshot-only ClickUp task/);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("northstar_clickup_snapshot_v1") || "{}").taskCount), 1);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator('#nav button[data-page="clickup"]').click();
+  assert.match(await page.locator("#clickupTaskRows").innerText(), /Snapshot-only ClickUp task/);
+  assert.match(await page.locator("#clickupSnapshotInfo").innerText(), /saved task\(s\)/);
 
   // Quick add -> task create -> save -> persisted render.
   await page.locator('#nav button[data-page="today"]').click();
