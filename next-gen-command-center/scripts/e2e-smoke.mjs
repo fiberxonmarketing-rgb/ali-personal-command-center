@@ -432,8 +432,12 @@ try {
   await page.locator('#courseResourceList [data-delete-course-resource]').click();
   await page.locator('#courseResourceList').getByText("No resources saved for this course yet.").waitFor();
 
-  await page.locator('#nav button[data-page="today"]').click();
-  await page.locator('#taskList [data-edit="task"]').first().click();
+  await page.locator('#nav button[data-page="tasks"]').click();
+  await page.locator('[data-add="task"]').click();
+  await page.locator('#modalFields [name="title"]').fill("E2E Course Linked Task");
+  await page.locator('#modalFields [name="category"]').selectOption("Admin Task");
+  await page.locator('#modalFields [name="priority"]').selectOption("High");
+  await page.locator('#modalFields [name="dueDate"]').fill(new Date().toISOString().slice(0, 10));
   await page.locator('#modalFields [name="courseId"]').selectOption({ label: "E2E Course" });
   await page.locator('#recordForm button[type="submit"]').click();
   await page.locator("#modalBack").waitFor({ state: "hidden" });
