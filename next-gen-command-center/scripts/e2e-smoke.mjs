@@ -4,14 +4,8 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
-const clickupModule = readFileSync(new URL("../clickup-operations.js", import.meta.url), "utf8");
 const server = createServer((req, res) => {
   if (req.url === "/healthz") { res.writeHead(200); res.end("ok"); return; }
-  if (req.url === "/clickup-operations.js") {
-    res.writeHead(200, { "content-type": "application/javascript; charset=utf-8", "cache-control": "no-store" });
-    res.end(clickupModule);
-    return;
-  }
   res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
   res.end(html);
 });
