@@ -140,6 +140,11 @@ try {
   const starterPreview = await page.locator("#aliImportPreview").innerText();
   assert.match(starterPreview, /starter categories skipped by default: timetable/i);
   assert.match(starterPreview, /Timetable blocks\s*0/i);
+  await page.locator("#aliIncludeTimetable").check();
+  await page.locator("#aliPreviewButton").click();
+  const includedTimetablePreview = await page.locator("#aliImportPreview").innerText();
+  assert.match(includedTimetablePreview, /Timetable blocks\s*14/i);
+  await page.locator("#aliIncludeTimetable").uncheck();
 
   const aliFixture = {
     theme: "dark",
