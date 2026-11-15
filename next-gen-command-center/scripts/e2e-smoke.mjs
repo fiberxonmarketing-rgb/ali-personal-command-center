@@ -670,8 +670,8 @@ try {
   await page.waitForFunction(() => { const status = document.querySelector("#posterAnalysisStatus")?.textContent?.trim() || ""; return status.length > 0 && !status.startsWith("Analyzing "); });
   assert.match(await page.locator("#posterAnalysisStatus").innerText(), /Analysis complete: 1 role\(s\) found\./, "poster analyzer did not complete successfully: " + await page.locator("#posterAnalysisResults").innerText());
   assert.match(await page.locator("#posterAnalysisResults").innerText(), /Digital Content Producer/);
-  assert.match(await page.locator("#posterAnalysisResults").innerText(), /careers@expressnews.example/);
-  assert.match(await page.locator("#posterAnalysisResults").innerText(), /Small footer text needs manual review/);
+  assert.equal(await page.locator('#posterAnalysisResults [data-poster-index="0"][data-poster-field="email"]').inputValue(), "careers@expressnews.example");
+  assert.equal(await page.locator('#posterAnalysisResults [data-poster-index="0"][data-poster-field="unrecognizedText"]').inputValue(), "Small footer text needs manual review");
   await page.locator('#posterAnalysisResults [data-poster-field="email"]').fill("careers@expressnews.example");
   await page.locator("#savePosterJobs").click();
   await page.getByText("Added 1 reviewed job(s). No application was submitted.").waitFor();
