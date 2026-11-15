@@ -359,6 +359,33 @@ try {
   assert.match(messyJob.responsibilities, /content calendar/);
   assert.match(messyJob.requiredSkills, /scriptwriting skills/);
   assert.equal(messyJob.location, "Karachi");
+  // Career pipeline preserves the fuller ALI application metadata.
+  await page.locator('#nav button[data-page="career"]').click();
+  await page.locator('[data-add="job"]').click();
+  await page.locator('#modalFields [name="role"]').fill("E2E Career Analyst");
+  await page.locator('#modalFields [name="company"]').fill("E2E Employer");
+  await page.locator('#modalFields [name="salary"]').fill("PKR 75,000");
+  await page.locator('#modalFields [name="location"]').fill("Karachi");
+  await page.locator('#modalFields [name="jobType"]').fill("Full-time");
+  await page.locator('#modalFields [name="workSetting"]').fill("Hybrid");
+  await page.locator('#modalFields [name="dateApplied"]').fill("2026-11-10");
+  await page.locator('#modalFields [name="interviewDate"]').fill("2026-11-20");
+  await page.locator('#modalFields [name="followUpDate"]').fill("2026-11-22");
+  await page.locator('#modalFields [name="stage"]').selectOption("Interview");
+  await page.locator('#modalFields [name="result"]').selectOption("Pending");
+  await page.locator('#recordForm button[type="submit"]').click();
+  const careerSaved = await page.evaluate(() => JSON.parse(localStorage.getItem("northstar-command-center-v1") || "{}").jobs.find(j => j.role === "E2E Career Analyst"));
+  assert.equal(careerSaved.salary, "PKR 75,000");
+  assert.equal(careerSaved.location, "Karachi");
+  assert.equal(careerSaved.stage, "Interview");
+  assert.equal(careerSaved.dateApplied, "2026-11-10");
+  assert.equal(careerSaved.interviewDate, "2026-11-20");
+  assert.equal(careerSaved.followUpDate, "2026-11-22");
+  assert.equal(careerSaved.jobType, "Full-time");
+  assert.equal(careerSaved.workSetting, "Hybrid");
+  assert.equal(careerSaved.result, "Pending");
+  assert.match(await page.locator("#jobRows").innerText(), /Follow-up: 2026-11-22/);
+
   // Course linkage and the Supervisor's manual priority override stay in the same persisted workspace.
   await page.locator('#nav button[data-page="learning"]').click();
   const addCourseButton = page.locator('#page-learning [data-add="course"]');
@@ -642,27 +669,6 @@ try {
   await page.locator("#savePosterJobs").click();
   await page.getByText("Added 1 reviewed job(s). No application was submitted.").waitFor();
   assert.match(await page.locator("#jobRows").innerText(), /Digital Content Producer/);
-
-  // Career pipeline preserves the fuller ALI application metadata.
-  await page.locator('[data-add="job"]').click();
-  await page.locator('#modalFields [name="role"]').fill("E2E Career Analyst");
-  await page.locator('#modalFields [name="company"]').fill("E2E Employer");
-  await page.locator('#modalFields [name="salary"]').fill("PKR 75,000");
-  await page.locator('#modalFields [name="location"]').fill("Karachi");
-  await page.locator('#modalFields [name="jobType"]').fill("Full-time");
-  await page.locator('#modalFields [name="workSetting"]').fill("Hybrid");
-  await page.locator('#modalFields [name="dateApplied"]').fill("2026-11-10");
-  await page.locator('#modalFields [name="interviewDate"]').fill("2026-11-20");
-  await page.locator('#modalFields [name="followUpDate"]').fill("2026-11-22");
-  await page.locator('#modalFields [name="stage"]').selectOption("Interview");
-  await page.locator('#modalFields [name="result"]').selectOption("Pending");
-  await page.locator('#recordForm button[type="submit"]').click();
-  const careerSaved = await page.evaluate(() => JSON.parse(localStorage.getItem("northstar-command-center-v1") || "{}").jobs.find(j => j.role === "E2E Career Analyst"));
-  assert.equal(careerSaved.salary, "PKR 75,000");
-  assert.equal(careerSaved.location, "Karachi");
-  assert.equal(careerSaved.stage, "Interview");
-  assert.equal(careerSaved.dateApplied, "2026-11-10");
-  assert.match(await page.locator("#jobRows").innerText(), /Follow-up: 2026-11-22/);
 
   // Export is a real download action.
   const exportPromise = page.waitForEvent("download");
