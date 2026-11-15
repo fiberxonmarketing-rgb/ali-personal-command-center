@@ -36,7 +36,7 @@ function jsonFromText(text) {
 function posterPrompt({ text, profile }) {
   const profileText = JSON.stringify(profile || {});
   return `You are Northstar's full job-poster reader. Candidate profile (JSON): ${profileText}
-Analyze the ENTIRE attached job poster image and any pasted text. Read all visible text, including small print, tables, Urdu and English. Extract one JSON object for EACH distinct job role or vacancy row. Do not stop after the headline.
+Analyze the ENTIRE attached job poster image and any pasted text. Read all visible text, including small print, tables, Urdu and English. Extract one JSON object for EACH distinct job role or vacancy row. Do not stop after the headline. Set opportunity_type to exactly "Job" for every extracted role.
 Return ONLY a JSON array. Each object must contain:
 opportunity_type, designation, company, email, phone, application_link, source_url, deadline, vacancies, max_age, experience_years, education, location, salary, responsibilities, required_skills, other_details, unrecognized_text, field_confidence.
 field_confidence must contain numeric 0 to 1 values for role, company, email, phone, application_link, deadline, education, experience_years, location and salary.
@@ -173,6 +173,7 @@ export default async function handler(req, res) {
     const opportunities = jsonFromText(responseText);
     const filtered = opportunities.filter(x => x && typeof x === "object").filter(x => {
       const t = String(x.opportunity_type || "").toLowerCase();
+      if (action === "poster") return true;
       if (mode === "job") return /job|internship/.test(t);
       if (mode === "scholarship") return /undergraduate|bachelor|scholarship|admission/.test(t) && !/master|phd|doctorate/.test(t);
       return true;
