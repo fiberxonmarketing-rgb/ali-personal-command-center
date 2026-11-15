@@ -55,6 +55,12 @@ await page.route("**/api/opportunities**", async route => {
     return;
   }
   const postBody = request.postDataJSON();
+  if (postBody.action === "poster") {
+    assert.equal(postBody.posterImage.mimeType, "image/jpeg");
+    assert.ok(postBody.posterImage.data.length > 20);
+    await route.fulfill({ json: { ok: true, model: "test-model", opportunities: [{ opportunity_type: "Job", designation: "Digital Content Producer", company: "Express News", email: "careers@expressnews.example", phone: "+92 300 1112233", application_link: "https://expressnews.example/jobs", deadline: "2026-12-01", vacancies: "2", max_age: "35", experience_years: "2", education: "Bachelor preferred", location: "Karachi", salary: "Not mentioned", responsibilities: "Create digital content", required_skills: "Urdu scriptwriting", other_details: "Apply by email with CV", unrecognized_text: "Small footer text needs manual review", field_confidence: { role: 0.98, company: 0.98, email: 0.92, phone: 0.9, application_link: 0.94, deadline: 0.85, education: 0.7, experience_years: 0.65, location: 0.9, salary: 0 } }] } });
+    return;
+  }
   if (postBody.action === "search") {
     await route.fulfill({ status: 502, json: { ok: false, model: "gemini-2.5-flash", upstreamStatus: 404, error: "The free-tier Gemini search model is not available to this project. Use the built-in free Google Search fallback and analyze pasted listings." } });
     return;
@@ -405,6 +411,21 @@ try {
   await page.locator('#nav button[data-page="money"]').click();
   assert.equal(await page.locator("#monthlySavingsTarget").inputValue(), "1000");
   assert.match(await page.locator("#pfInvestmentList").innerText(), /Meezan Cash Fund/);
+
+  // Full poster analyzer sends the image to the vision endpoint and exposes missing text for review.
+  await page.locator('#nav button[data-page="career"]').click();
+  const tinyPng = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/Fz8AAAAASUVORK5CYII=", "base64");
+  await page.locator("#posterFiles").setInputFiles({ name: "express-news-poster.png", mimeType: "image/png", buffer: tinyPng });
+  await page.locator("#posterExtraText").fill("Additional poster note: apply by email with CV.");
+  await page.locator("#analyzeFullPosters").click();
+  await page.getByText("Analysis complete: 1 role(s) found.", { exact: true }).waitFor();
+  assert.match(await page.locator("#posterAnalysisResults").innerText(), /Digital Content Producer/);
+  assert.match(await page.locator("#posterAnalysisResults").innerText(), /careers@expressnews.example/);
+  assert.match(await page.locator("#posterAnalysisResults").innerText(), /Small footer text needs manual review/);
+  await page.locator('#posterAnalysisResults [data-poster-field="email"]').fill("careers@expressnews.example");
+  await page.locator("#savePosterJobs").click();
+  await page.getByText("Added 1 reviewed job(s). No application was submitted.").waitFor();
+  assert.match(await page.locator("#jobRows").innerText(), /Digital Content Producer/);
 
   // Export is a real download action.
   const exportPromise = page.waitForEvent("download");
