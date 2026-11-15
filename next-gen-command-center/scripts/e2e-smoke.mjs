@@ -238,6 +238,8 @@ try {
   const snapshotDiagnostics = await page.evaluate(() => ({ message: document.getElementById("clickupConnectionMessage")?.innerText, info: document.getElementById("clickupSnapshotInfo")?.innerText, rows: document.getElementById("clickupTaskRows")?.innerText }));
   assert.match(snapshotDiagnostics.rows || "", /Snapshot-only ClickUp task/, JSON.stringify(snapshotDiagnostics));
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("northstar_clickup_snapshot_v1") || "{}").taskCount), 1);
+  assert.equal(await page.locator("#clickupSearch").inputValue(), "");
+  assert.equal(await page.locator("#clickupStatusFilter").inputValue(), "all");
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.locator('#nav button[data-page="clickup"]').click();
   assert.match(await page.locator("#clickupTaskRows").innerText(), /Snapshot-only ClickUp task/);
