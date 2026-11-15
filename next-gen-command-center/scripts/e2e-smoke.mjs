@@ -107,12 +107,6 @@ await page.route("**/api/opportunities**", async route => {
 try {
   await page.goto(origin, { waitUntil: "domcontentloaded" });
   await page.locator("#page-overview").waitFor({ state: "visible" });
-  await page.locator('#nav button[data-page="weekplan"]').click();
-  assert.match(await page.locator("#weekDays").innerText(), /E2E smoke task/);
-  await page.locator('#nav button[data-page="followups"]').click();
-  assert.match(await page.locator("#followList").innerText(), /E2E test follow-up/);
-  await page.locator('#nav button[data-page="timetable"]').click();
-  assert.match(await page.locator("#timeBlocks").innerText(), /E2E short focus block/);
   assert.match(await page.title(), /Northstar/i);
 
   // The ClickUp module is loaded as an additive external script after the base SPA.
@@ -506,6 +500,12 @@ try {
   // Workspace records remain available after a reload.
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.locator("#page-overview").waitFor({ state: "visible" });
+  await page.locator('#nav button[data-page="weekplan"]').click();
+  assert.match(await page.locator("#weekDays").innerText(), /E2E smoke task/);
+  await page.locator('#nav button[data-page="followups"]').click();
+  assert.match(await page.locator("#followList").innerText(), /E2E test follow-up/);
+  await page.locator('#nav button[data-page="timetable"]').click();
+  assert.match(await page.locator("#timeBlocks").innerText(), /E2E short focus block/);
   await page.locator('#nav button[data-page="projects"]').click();
   assert.match(await page.locator("#projectWorkspace").innerText(), /E2E Project Workspace/);
   assert.match(await page.locator("#projectWorkspace").innerText(), /E2E Linked Project Task/);
