@@ -889,6 +889,10 @@ document.getElementById('scanJobPostImages').addEventListener('click',scanJobPos
 document.getElementById('scanCombinedDocuments').addEventListener('click',scanCombinedDocuments);
 
 navigate('overview');
+// Load ClickUp Operations as an isolated module after the Northstar SPA initializes.
+const clickupModuleLoader=document.createElement('script');
+clickupModuleLoader.src='./clickup-operations.js';
+clickupModuleLoader.defer=true;
+document.body.appendChild(clickupModuleLoader);
 </script>
-<script src="./clickup-operations.js"></script>
 </body></html>
