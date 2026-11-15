@@ -323,7 +323,8 @@ try {
     return status && !/scanning|loading/i.test(status);
   }, { timeout: 30000 });
   const combinedStatusText = await page.locator("#combinedDocumentStatus").textContent();
-  assert.match(combinedStatusText || "", /Processed 3 file\\(s\\): \\d+ job image\\(s\\), 0 PF\\/document file\\(s\\)\\./, "Unexpected combined document scan status: " + combinedStatusText);
+  assert.ok(String(combinedStatusText || "").startsWith("Processed 3 file(s): "), "Unexpected combined document scan status: " + combinedStatusText);
+  assert.ok(String(combinedStatusText || "").includes("job image(s), 0 PF/document file(s)."), "Unexpected combined document scan status: " + combinedStatusText);
   assert.equal(await page.locator("#jobRows tr").count(), 2, "job image reader did not add two unique job posts");
   assert.match(await page.locator("#jobRows").innerText(), /Customer Support Representative/);
   assert.match(await page.locator("#jobRows").innerText(), /Office Assistant/);
