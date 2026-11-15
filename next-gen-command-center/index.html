@@ -244,10 +244,17 @@ button{min-width:48px;min-height:48px}
 <div class="audit-backdrop" id="appAuditPanel" role="dialog" aria-modal="true" aria-labelledby="auditTitle" aria-hidden="true" tabindex="-1"><section class="audit-dialog"><div class="audit-head"><div><div class="eyebrow">NORTHSTAR QUALITY GATE</div><h2 id="auditTitle">Workspace system check</h2><p>Read-only checks for navigation, core controls, browser storage and the secure AI service. AI checks send minimal diagnostic prompts, not your profile or saved records.</p></div><button class="close" id="auditClose" type="button" aria-label="Close system check">×</button></div><div class="audit-summary" id="auditSummary" aria-live="polite">Ready to run checks.</div><div class="audit-results" id="auditResults"><div class="empty">Run the audit to see verified results.</div></div><div class="audit-actions"><button class="button" id="auditCloseBottom" type="button">Close</button><button class="button primary" id="runAuditAgain" type="button">Run checks again</button></div></section></div>
 <script>
 const KEY='northstar-command-center-v1';
-const defaults={profile:{education:'',currentStudy:'',semester:'',location:'',experience:'',skills:'',preferredRoles:''},tasks:[],transactions:[],jobs:[],scholarships:[],courses:[],projects:[],documents:[],pfInvestments:[],reviews:{},priorityOverrides:{},learningGoalMinutes:120,learningSessions:[],learningTimer:null,learningSelectedCourseId:'',bankAlertReviews:[],pfStatements:[],courseResources:[],disciplineEntries:[],systemLogs:[],monthlySavingsTarget:0,monthlySavingsContributions:[],emergencyFundTarget:0,emergencyFundBalance:0};
+const ALI_DEFAULT_TIMETABLE=[
+["03:00","03:30","Wake up + refresh"],["03:30","04:00","Quiet time / morning preparation"],["04:00","06:30","Deep work — highest priority"],
+["06:30","07:00","Morning routine + breakfast"],["07:00","07:30","Qur’an / reading / reflection"],["07:30","08:00","Learning / revision"],
+["08:00","12:30","Office work"],["12:30","13:00","Lunch + break"],["13:00","15:30","Office work"],
+["15:30","16:15","Travel / transition"],["16:15","18:00","Rest + home responsibilities"],["18:15","19:00","Exercise / wellbeing"],
+["19:00","21:00","Main personal priority / career / portfolio"],["21:00","03:00","Sleep"]
+].map((x,i)=>({id:"ali-tb-"+(i+1),start:x[0],end:x[1],label:x[2]}));
+const defaults={profile:{education:'',currentStudy:'',semester:'',location:'',experience:'',skills:'',preferredRoles:''},tasks:[],transactions:[],jobs:[],scholarships:[],courses:[],projects:[],documents:[],pfInvestments:[],reviews:{},priorityOverrides:{},learningGoalMinutes:120,learningSessions:[],learningTimer:null,learningSelectedCourseId:'',bankAlertReviews:[],pfStatements:[],courseResources:[],disciplineEntries:[],systemLogs:[],monthlySavingsTarget:0,monthlySavingsContributions:[],emergencyFundTarget:0,emergencyFundBalance:0,weekPlan:[],timetable:ALI_DEFAULT_TIMETABLE,timetableLog:{},followUps:[]};
 let storageLoadError=null,rawStorageSnapshot=null;
 let state=loadState(),activePage='overview',formType=null,editingId=null,modalReturnFocus=null,documentPickerReturnFocus=null,auditReturnFocus=null;
-function loadState(){try{rawStorageSnapshot=localStorage.getItem(KEY);const parsed=JSON.parse(rawStorageSnapshot||'{}');if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw new Error('Saved workspace data is not a JSON object.');for(const k of ['tasks','transactions','jobs','scholarships','courses','projects','documents','learningSessions','bankAlertReviews','pfStatements','pfInvestments','monthlySavingsContributions','courseResources','disciplineEntries','systemLogs'])if(Object.prototype.hasOwnProperty.call(parsed,k)&&!Array.isArray(parsed[k]))throw new Error('Saved workspace collection "'+k+'" is not an array.');if(Object.prototype.hasOwnProperty.call(parsed,'profile')&&(!parsed.profile||typeof parsed.profile!=='object'||Array.isArray(parsed.profile)))throw new Error('Saved workspace profile is not an object.');if(Object.prototype.hasOwnProperty.call(parsed,'reviews')&&(!parsed.reviews||typeof parsed.reviews!=='object'||Array.isArray(parsed.reviews)))throw new Error('Saved workspace reviews are not an object.');return {...structuredClone(defaults),...parsed}}catch(e){storageLoadError=e;return structuredClone(defaults)}}
+function loadState(){try{rawStorageSnapshot=localStorage.getItem(KEY);const parsed=JSON.parse(rawStorageSnapshot||'{}');if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw new Error('Saved workspace data is not a JSON object.');for(const k of ['tasks','transactions','jobs','scholarships','courses','projects','documents','learningSessions','bankAlertReviews','pfStatements','pfInvestments','monthlySavingsContributions','courseResources','disciplineEntries','systemLogs','weekPlan','timetable','followUps'])if(Object.prototype.hasOwnProperty.call(parsed,k)&&!Array.isArray(parsed[k]))throw new Error('Saved workspace collection "'+k+'" is not an array.');if(Object.prototype.hasOwnProperty.call(parsed,'profile')&&(!parsed.profile||typeof parsed.profile!=='object'||Array.isArray(parsed.profile)))throw new Error('Saved workspace profile is not an object.');if(Object.prototype.hasOwnProperty.call(parsed,'timetableLog')&&(!parsed.timetableLog||typeof parsed.timetableLog!=='object'||Array.isArray(parsed.timetableLog)))throw new Error('Saved timetable log is not an object.');if(Object.prototype.hasOwnProperty.call(parsed,'reviews')&&(!parsed.reviews||typeof parsed.reviews!=='object'||Array.isArray(parsed.reviews)))throw new Error('Saved workspace reviews are not an object.');return {...structuredClone(defaults),...parsed}}catch(e){storageLoadError=e;return structuredClone(defaults)}}
 function save(){if(storageLoadError){toast('Workspace storage could not be read safely. Saving is blocked to protect existing data. Download the raw recovery copy if available, then reload after resolving browser storage access.');return false}try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){toast('Could not save workspace data. Export a backup and free browser storage before continuing.');console.error('Northstar storage save failed',e);return false}try{renderAll()}catch(e){console.error('Northstar workspace refresh failed after data was saved',e);try{renderTasks()}catch(taskRenderError){console.error('Northstar task list refresh failed',taskRenderError)}toast('Saved successfully. Some panels could not refresh; reload the page to refresh the workspace.')}return true}
 function exportStorageRecovery(){if(rawStorageSnapshot===null){toast('Raw workspace data could not be read. Do not clear browser data; reload after checking browser storage access.');return}download('northstar-storage-recovery-'+todayISO()+'.txt',rawStorageSnapshot,'text/plain;charset=utf-8');toast('Raw workspace recovery copy downloaded. Keep it safe before attempting recovery.')}
 function id(){return Math.random().toString(36).slice(2,10)}
@@ -935,6 +942,70 @@ document.getElementById('uploadPfStatement').addEventListener('click',uploadPfSt
 document.getElementById('scanJobPostImages').addEventListener('click',scanJobPostImages);
 document.getElementById('scanCombinedDocuments').addEventListener('click',scanCombinedDocuments);
 
+
+window.NorthstarPlanning = {
+  getSnapshot: () => ({
+    tasks: structuredClone(state.tasks),
+    weekPlan: structuredClone(state.weekPlan || []),
+    timetable: structuredClone(state.timetable || []),
+    timetableLog: structuredClone(state.timetableLog || {}),
+    followUps: structuredClone(state.followUps || [])
+  }),
+  update(patch) {
+    if (!patch || typeof patch !== "object" || Array.isArray(patch)) return false;
+    const previous = structuredClone(state);
+    const allowed = ["weekPlan", "timetable", "timetableLog", "followUps"];
+    for (const key of allowed) {
+      if (!Object.prototype.hasOwnProperty.call(patch, key)) continue;
+      if (key === "timetableLog") {
+        if (!patch[key] || typeof patch[key] !== "object" || Array.isArray(patch[key])) return false;
+      } else if (!Array.isArray(patch[key])) return false;
+      state[key] = structuredClone(patch[key]);
+    }
+    const taskIds = new Set(state.tasks.map(t => String(t.id)));
+    const assigned = new Set();
+    const planIds = new Set();
+    for (const item of state.weekPlan) {
+      if (!item || typeof item !== "object" || !/^[A-Za-z0-9_-]{1,64}$/.test(String(item.id || "")) ||
+          !/^\\d{4}-\\d{2}-\\d{2}$/.test(String(item.date || "")) ||
+          !taskIds.has(String(item.taskId)) || planIds.has(String(item.id)) || assigned.has(String(item.taskId))) {
+        state = previous; return false;
+      }
+      planIds.add(String(item.id)); assigned.add(String(item.taskId));
+    }
+    const blockIds = new Set();
+    for (const block of state.timetable) {
+      if (!block || typeof block !== "object" || !/^[A-Za-z0-9_-]{1,80}$/.test(String(block.id || "")) ||
+          !/^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(String(block.start || "")) ||
+          !/^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(String(block.end || "")) ||
+          block.start === block.end || !String(block.label || "").trim() || blockIds.has(String(block.id))) {
+        state = previous; return false;
+      }
+      blockIds.add(String(block.id));
+    }
+    for (const item of state.followUps) {
+      if (!item || typeof item !== "object" || !/^[A-Za-z0-9_-]{1,100}$/.test(String(item.id || "")) ||
+          !String(item.title || "").trim() || !["Waiting","Followed up","Resolved"].includes(String(item.status || "Waiting"))) {
+        state = previous; return false;
+      }
+    }
+    if (!save()) { state = previous; return false; }
+    window.dispatchEvent(new Event("northstar:workspace-updated"));
+    return true;
+  },
+  setTaskDone(taskId, done) {
+    const previous = structuredClone(state);
+    const task = state.tasks.find(t => String(t.id) === String(taskId));
+    if (!task) return false;
+    task.done = !!done;
+    addSystemLog(done ? "Completed task" : "Reopened task", "task", task.id, task.title);
+    if (!save()) { state = previous; return false; }
+    window.dispatchEvent(new Event("northstar:workspace-updated"));
+    return true;
+  },
+  openTask() { openModal("task"); }
+};
+
 navigate('overview');
 // Unified ALI ClickUp Operations module (read-only).
 (() => {
@@ -1099,4 +1170,5 @@ navigate('overview');
 })();
 
 </script>
+<script src="/ali-planning.js"></script>
 </body></html>
