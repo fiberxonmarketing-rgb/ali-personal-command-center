@@ -481,6 +481,8 @@ try {
   assert.equal(readFileSync(await projectDownload.path(), "utf8"), "Northstar project binary round-trip fixture.");
 
   // Discipline check-ins link across task, course and project; system log records CRUD.
+  // Return to Admin / Supervisor before interacting with its hidden discipline form.
+  await page.locator('#nav button[data-page="admin"]').click();
   assert.notEqual(await page.locator("#disciplineDate").inputValue(), "");
   await page.locator("#disciplineMetric").selectOption("Learning");
   await page.locator("#disciplineScore").fill("85");
