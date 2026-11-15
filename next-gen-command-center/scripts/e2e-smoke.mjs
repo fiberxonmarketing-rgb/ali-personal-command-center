@@ -223,9 +223,15 @@ try {
     ] }]
   };
   await page.locator("#clickupSnapshotFile").setInputFiles({ name: "clickup-snapshot.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(clickupSnapshotFixture)) });
+  assert.equal(await page.locator("#clickupSnapshotFile").evaluate(el => el.files?.length || 0), 1);
   await page.locator("#clickupSnapshotImport").click();
-  await page.waitForFunction(() => document.getElementById("clickupTaskRows")?.innerText.includes("Snapshot-only ClickUp task") || document.getElementById("clickupConnectionMessage")?.innerText.includes("Could not import"));
-  assert.match(await page.locator("#clickupTaskRows").innerText(), /Snapshot-only ClickUp task/, await page.locator("#clickupConnectionMessage").innerText());
+  await page.waitForFunction(() => {
+    const info = document.getElementById("clickupSnapshotInfo")?.innerText || "";
+    const state = document.getElementById("clickupConnectionState")?.innerText || "";
+    return info.includes("1 task(s) across") || state === "Connection issue";
+  });
+  const snapshotDiagnostics = await page.evaluate(() => ({ message: document.getElementById("clickupConnectionMessage")?.innerText, info: document.getElementById("clickupSnapshotInfo")?.innerText, rows: document.getElementById("clickupTaskRows")?.innerText }));
+  assert.match(snapshotDiagnostics.rows || "", /Snapshot-only ClickUp task/, JSON.stringify(snapshotDiagnostics));
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("northstar_clickup_snapshot_v1") || "{}").taskCount), 1);
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.locator('#nav button[data-page="clickup"]').click();
