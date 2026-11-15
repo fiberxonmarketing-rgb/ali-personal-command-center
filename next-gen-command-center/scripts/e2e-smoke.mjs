@@ -366,8 +366,8 @@ try {
   await page.locator('#modalFields [name="company"]').fill("E2E Employer");
   await page.locator('#modalFields [name="salary"]').fill("PKR 75,000");
   await page.locator('#modalFields [name="location"]').fill("Karachi");
-  await page.locator('#modalFields [name="jobType"]').fill("Full-time");
-  await page.locator('#modalFields [name="workSetting"]').fill("Hybrid");
+  await page.locator('#modalFields [name="jobType"]').selectOption("Full-time");
+  await page.locator('#modalFields [name="workSetting"]').selectOption("Hybrid");
   await page.locator('#modalFields [name="dateApplied"]').fill("2026-11-10");
   await page.locator('#modalFields [name="interviewDate"]').fill("2026-11-20");
   await page.locator('#modalFields [name="followUpDate"]').fill("2026-11-22");
