@@ -4,8 +4,14 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const clickupModule = readFileSync(new URL("../clickup-operations.js", import.meta.url), "utf8");
 const server = createServer((req, res) => {
   if (req.url === "/healthz") { res.writeHead(200); res.end("ok"); return; }
+  if (req.url === "/clickup-operations.js") {
+    res.writeHead(200, { "content-type": "application/javascript; charset=utf-8", "cache-control": "no-store" });
+    res.end(clickupModule);
+    return;
+  }
   res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
   res.end(html);
 });
@@ -41,6 +47,30 @@ await page.route("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/**", route => ro
     }) })
   };`
 }));
+await page.route("**/api/command-center", async route => {
+  const suppliedKey = route.request().headers()["x-command-center-key"];
+  if (suppliedKey !== "test-access-key") {
+    await route.fulfill({ status: 401, json: { ok: false, error: "Access key not accepted." } });
+    return;
+  }
+  const now = Date.now();
+  await route.fulfill({ json: {
+    ok: true, mode: "read-only", updatedAt: new Date(now).toISOString(),
+    lists: {
+      today: { id: "today", name: "01 — TODAY", tasks: [
+        { id: "mock-1", name: "Mock ClickUp Task", status: { status: "to do" }, priority: { priority: "high" }, due_date: String(now + 86400000) }
+      ] },
+      week: { id: "week", name: "02 — THIS WEEK", tasks: [] },
+      waiting: { id: "waiting", name: "03 — WAITING FOR SOMEONE", tasks: [] },
+      completed: { id: "completed", name: "04 — COMPLETED", tasks: [
+        { id: "mock-2", name: "Mock Completed Task", status: { status: "closed" }, priority: null }
+      ] },
+      later: { id: "later", name: "05 — LATER", tasks: [] },
+      money: { id: "money", name: "06 — MONEY CONTROL", tasks: [] },
+      career: { id: "career", name: "07 — CAREER COMMAND CENTER", tasks: [] }
+    }
+  } });
+});
 await page.route("**/api/opportunities**", async route => {
   const request = route.request();
   const url = new URL(request.url());
@@ -85,13 +115,31 @@ try {
 
   // All primary navigation destinations open and set the expected active page.
   const navPages = await page.locator("#nav button[data-page]").evaluateAll(nodes => nodes.map(n => n.dataset.page));
-  assert.equal(navPages.length, 10);
+  assert.equal(navPages.length, 11);
   assert.ok(navPages.includes("admin"), "Admin / Supervisor view is missing");
   for (const name of navPages) {
     await page.locator('#nav button[data-page="' + name + '"]').click();
     await page.locator("#page-" + name).waitFor({ state: "visible" });
     assert.equal(await page.locator("#page-" + name).evaluate(el => el.classList.contains("active")), true, "navigation failed: " + name);
   }
+
+  // Unified ClickUp Operations: read-only lists, filters, and tab-scoped key storage.
+  await page.locator('#nav button[data-page="clickup"]').click();
+  await page.locator("#clickupAccessKey").fill("test-access-key");
+  await page.locator("#clickupConnect").click();
+  await page.locator("#clickupTaskRows").getByText("Mock ClickUp Task", { exact: true }).waitFor();
+  assert.equal(await page.locator("#clickupTotal").innerText(), "2");
+  assert.equal(await page.locator("#clickupActive").innerText(), "1");
+  assert.equal(await page.locator("#clickupListCount").innerText(), "7");
+  assert.equal(await page.evaluate(() => sessionStorage.getItem("northstar_clickup_access_key_session")), "test-access-key");
+  assert.equal(await page.evaluate(() => localStorage.getItem("northstar_clickup_access_key_session")), null);
+  await page.locator("#clickupSearch").fill("Mock Completed");
+  assert.match(await page.locator("#clickupTaskRows").innerText(), /Mock Completed Task/);
+  await page.locator("#clickupStatusFilter").selectOption("active");
+  assert.doesNotMatch(await page.locator("#clickupTaskRows").innerText(), /Mock Completed Task/);
+  await page.locator("#clickupDisconnect").click();
+  assert.equal(await page.evaluate(() => sessionStorage.getItem("northstar_clickup_access_key_session")), null);
+  assert.match(await page.locator("#clickupTaskRows").innerText(), /Connect to ClickUp/);
 
   // Quick add -> task create -> save -> persisted render.
   await page.locator('#nav button[data-page="today"]').click();
@@ -112,36 +160,37 @@ try {
 
   // Multi-image job post reader OCRs several images and skips byte-identical duplicates.
   await page.locator('#nav button[data-page="career"]').click();
-  await page.locator("#jobPostImages").setInputFiles([
+  await page.locator("#combinedDocumentMode").selectOption("job");
+  await page.locator("#combinedDocumentFiles").setInputFiles([
     { name: "job-post-a.png", mimeType: "image/png", buffer: Buffer.from("same-image-fixture") },
     { name: "job-post-copy.jpg", mimeType: "image/jpeg", buffer: Buffer.from("same-image-fixture") },
     { name: "job-post-second.png", mimeType: "image/png", buffer: Buffer.from("different-image-fixture") }
   ]);
-  await page.locator("#scanJobPostImages").click();
-  await page.locator("#jobImageStatus").filter({ hasText: "2 added, 1 duplicates skipped" }).waitFor();
+  await page.locator("#scanCombinedDocuments").click();
+  await page.locator("#combinedDocumentStatus").filter({ hasText: "Processed 3 file(s): 2 job image(s), 0 PF/document file(s)." }).waitFor();
   assert.equal(await page.locator("#jobRows tr").count(), 2, "job image reader did not add two unique job posts");
   assert.match(await page.locator("#jobRows").innerText(), /Customer Support Representative/);
   assert.match(await page.locator("#jobRows").innerText(), /Office Assistant/);
   assert.match(await page.locator("#jobRows").innerText(), /hiring@example.com/);
-  assert.match(await page.locator("#jobImageResults").innerText(), /duplicate image in this batch/);
+  assert.match(await page.locator("#jobImageResults").evaluate(el => el.textContent), /duplicate image in this batch/);
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("northstar-command-center-v1")).jobs.length), 2);
   // Urdu government vacancy tables should create one job per detected role.
-  await page.locator("#jobPostImages").setInputFiles([
+  await page.locator("#combinedDocumentFiles").setInputFiles([
     { name: "ogra-urdu-poster.png", mimeType: "image/png", buffer: Buffer.from("urdu-poster-fixture") }
   ]);
-  await page.locator("#scanJobPostImages").click();
-  await page.locator("#jobImageStatus").filter({ hasText: "4 added" }).waitFor();
+  await page.locator("#scanCombinedDocuments").click();
+  await page.locator("#combinedDocumentStatus").filter({ hasText: "Processed 1 file(s): 1 job image(s), 0 PF/document file(s)." }).waitFor();
   assert.match(await page.locator("#jobRows").innerText(), /Senior Assistant/);
   assert.match(await page.locator("#jobRows").innerText(), /Assistant \(Urdu post/);
   assert.match(await page.locator("#jobRows").innerText(), /Driver/);
   assert.match(await page.locator("#jobRows").innerText(), /Office Attendant/);
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("northstar-command-center-v1")).jobs.length), 6);
   // Designed poster with split headline and section headings should be parsed as one role.
-  await page.locator("#jobPostImages").setInputFiles([
+  await page.locator("#combinedDocumentFiles").setInputFiles([
     { name: "express-messy-poster.png", mimeType: "image/png", buffer: Buffer.from("messy-poster-fixture") }
   ]);
-  await page.locator("#scanJobPostImages").click();
-  await page.locator("#jobImageStatus").filter({ hasText: "1 added" }).waitFor();
+  await page.locator("#scanCombinedDocuments").click();
+  await page.locator("#combinedDocumentStatus").filter({ hasText: "Processed 1 file(s): 1 job image(s), 0 PF/document file(s)." }).waitFor();
   const messyJobs = await page.evaluate(() => JSON.parse(localStorage.getItem("northstar-command-center-v1")).jobs);
   const messyJob = messyJobs.find(job => job.sourceImage === "express-messy-poster.png");
   assert.match(messyJob.role, /Digital Content Producer & Strategist/);
