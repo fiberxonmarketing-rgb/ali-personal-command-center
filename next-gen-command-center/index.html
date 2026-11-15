@@ -1285,7 +1285,8 @@ navigate('overview');
     if (!file) { setMessage("Choose a ClickUp snapshot JSON file first.", "error"); return; }
     if (file.size > 5 * 1024 * 1024) { setMessage("ClickUp snapshot files must be 5 MB or smaller.", "error"); return; }
     try {
-      const payload = JSON.parse((await file.text()).replace(/^\\uFEFF/, ""));
+      const raw = await file.text();
+      const payload = JSON.parse(raw.charCodeAt(0) === 0xFEFF ? raw.slice(1) : raw);
       const imported = normalizeSnapshot(payload);
       localStorage.setItem(SNAPSHOT_STORAGE_KEY, JSON.stringify(imported));
       snapshot = imported;
