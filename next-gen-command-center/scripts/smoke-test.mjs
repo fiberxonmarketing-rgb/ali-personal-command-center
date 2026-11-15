@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const planningModule = readFileSync(new URL("../ali-planning.js", import.meta.url), "utf8");
 const api = readFileSync(new URL("../api/gemini-analyze.js", import.meta.url), "utf8");
 const legacyGoogleAuth = readFileSync(new URL("../../api/google/auth.js", import.meta.url), "utf8");
 const legacyGoogleCallback = readFileSync(new URL("../../api/google/callback.js", import.meta.url), "utf8");
@@ -11,6 +12,7 @@ assert.ok(scriptStart >= 0 && scriptEnd > scriptStart, "main inline script exist
 const clientScript = html.slice(scriptStart + "<script>".length, scriptEnd);
 
 new Function(clientScript);
+new Function(planningModule);
 new Function(api.replace("export default async function handler", "async function handler"));
 
 const dateNormalizerMatch = clientScript.match(/function normalizeImportedDate\(v\)\{[\s\S]*?\}\nfunction setSpreadsheetStatus/);
@@ -57,6 +59,10 @@ let missingDirectoryRejected = false;
 try { await zipTools.readNorthstarZip(localOnlyZipBuffer.slice(0, localOnlyZipEnd)); } catch (error) { missingDirectoryRejected = /directory is missing or malformed/i.test(error.message); }
 
 const checks = [
+  ["ALI planning module is syntax-valid and loaded by the combined app", html.includes('<script src="/ali-planning.js"></script>') && planningModule.includes("RIGHT NOW / NEXT") && planningModule.includes('data-page="weekplan"')],
+  ["rolling seven-day plan references existing task IDs instead of copying tasks", html.includes("weekPlan:[]") && planningModule.includes("taskId:task.id") && planningModule.includes("s.weekPlan.filter(x=>String(x.taskId)!==String(task.id))")],
+  ["editable PKT timetable rejects overlapping blocks and stores daily progress", html.includes("timetable:ALI_DEFAULT_TIMETABLE") && planningModule.includes("function overlaps") && planningModule.includes("timetableLog")],
+  ["general follow-up queue is stored in workspace backup state", html.includes("followUps:[]") && planningModule.includes("function renderFollowups")],
   ["task checkboxes have task-specific accessible names", html.includes("aria-label=\"Mark task '+esc(t.title)+' as complete\"")],
   ["document, scholarship-picker, AI, and pasted-opportunity checkboxes have accessible names", html.includes("aria-label=\"Select document '+esc(d.name)+'\"") && html.includes("aria-label=\"Attach document '+esc(d.name)+' to scholarship\"") && html.includes("aria-label=\"Select '+esc(x.role||x.title||'AI opportunity '+(i+1))+'\"") && html.includes("aria-label=\"Select '+esc(r.role||'pasted opportunity '+(i+1))+'\"")],
   ["checkboxes and compact buttons retain 48px touch targets", html.includes("button{min-width:48px;min-height:48px}") && html.includes(".button.small{min-width:48px;min-height:48px") && html.includes(".check{appearance:none;width:48px;height:48px") && html.includes("input[data-paste-job]")],
