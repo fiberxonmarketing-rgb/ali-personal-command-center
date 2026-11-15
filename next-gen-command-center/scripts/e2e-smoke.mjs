@@ -667,7 +667,8 @@ try {
   await page.locator("#posterFiles").setInputFiles({ name: "express-news-poster.png", mimeType: "image/png", buffer: tinyPng });
   await page.locator("#posterExtraText").fill("Additional poster note: apply by email with CV.");
   await page.locator("#analyzeFullPosters").click();
-  await page.locator("#posterAnalysisStatus").getByText(/Analysis complete: 1 role\(s\) found\./).waitFor();
+  await page.waitForFunction(() => { const status = document.querySelector("#posterAnalysisStatus")?.textContent?.trim() || ""; return status.length > 0 && !status.startsWith("Analyzing "); });
+  assert.match(await page.locator("#posterAnalysisStatus").innerText(), /Analysis complete: 1 role\(s\) found\./, "poster analyzer did not complete successfully");
   assert.match(await page.locator("#posterAnalysisResults").innerText(), /Digital Content Producer/);
   assert.match(await page.locator("#posterAnalysisResults").innerText(), /careers@expressnews.example/);
   assert.match(await page.locator("#posterAnalysisResults").innerText(), /Small footer text needs manual review/);
