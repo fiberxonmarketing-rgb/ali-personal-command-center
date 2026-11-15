@@ -110,7 +110,7 @@ try {
   await page.goto(origin, { waitUntil: "domcontentloaded" });
   await page.locator("#page-overview").waitFor({ state: "visible" });
   // ALI migration: preview, import, and preservation of the original snapshot.
-  await page.locator('#nav button[data-page="data"]').click();
+  await page.locator('button[data-page="data"]').click();
   await page.locator("#aliImportCard").waitFor({ state: "visible" });
   const aliFixture = {
     theme: "dark",
