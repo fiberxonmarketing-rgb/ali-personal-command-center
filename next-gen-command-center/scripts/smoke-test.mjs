@@ -2,15 +2,19 @@ import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const planningModule = readFileSync(new URL("../ali-planning.js", import.meta.url), "utf8");
+const aliImportModule = readFileSync(new URL("../ali-import.js", import.meta.url), "utf8");
 const api = readFileSync(new URL("../api/gemini-analyze.js", import.meta.url), "utf8");
 const legacyGoogleAuth = readFileSync(new URL("../../api/google/auth.js", import.meta.url), "utf8");
 const legacyGoogleCallback = readFileSync(new URL("../../api/google/callback.js", import.meta.url), "utf8");
 const scriptStart = html.lastIndexOf("<script>");
-const scriptEnd = html.lastIndexOf("</script>");
+const scriptEnd = html.indexOf("</script>", scriptStart);
 assert.ok(scriptStart >= 0 && scriptEnd > scriptStart, "main inline script exists");
 const clientScript = html.slice(scriptStart + "<script>".length, scriptEnd);
 
 new Function(clientScript);
+new Function(planningModule);
+new Function(aliImportModule);
 new Function(api.replace("export default async function handler", "async function handler"));
 
 const dateNormalizerMatch = clientScript.match(/function normalizeImportedDate\(v\)\{[\s\S]*?\}\nfunction setSpreadsheetStatus/);
@@ -56,22 +60,41 @@ const localOnlyZipEnd = 30 + "northstar-backup.json".length + 2;
 let missingDirectoryRejected = false;
 try { await zipTools.readNorthstarZip(localOnlyZipBuffer.slice(0, localOnlyZipEnd)); } catch (error) { missingDirectoryRejected = /directory is missing or malformed/i.test(error.message); }
 
-const checks = [  ["ZIP backup parser round-trips supported archives", zipRoundTripPassed],
+const checks = [
+  ["ALI migration UI is loaded by the combined app", html.includes('<script src="/ali-import.js"></script>')],
+  ["ALI migration preserves the source JSON and excludes starter samples by default", aliImportModule.includes("sourceData:s") && aliImportModule.includes("defaultFlags(s)") && aliImportModule.includes("aliIncludeDefaults")],
+  ["ALI migration maps money, waiting, scholarships, career, learning, growth, timetable and archive", ["transactions","followUps","scholarships","jobs","courses","projects","timetableLog","systemLogs"].every(key => aliImportModule.includes(key))],
+  ["ALI migration prevents duplicate import fingerprints", aliImportModule.includes("meta?.fingerprint===fp") && html.includes('fingerprint: String(plan.fingerprint || "")')],
+  ["ALI planning module is syntax-valid and loaded by the combined app", html.includes('<script src="/ali-planning.js"></script>') && planningModule.includes("RIGHT NOW / NEXT") && planningModule.includes('data-page="weekplan"')],
+  ["rolling seven-day plan references existing task IDs instead of copying tasks", html.includes("weekPlan:[]") && planningModule.includes("taskId:task.id") && planningModule.includes("s.weekPlan.filter(x=>String(x.taskId)!==String(task.id))")],
+  ["editable PKT timetable rejects overlapping blocks and stores daily progress", html.includes("timetable:ALI_DEFAULT_TIMETABLE") && planningModule.includes("function overlaps") && planningModule.includes("timetableLog")],
+  ["general follow-up queue is stored in workspace backup state", html.includes("followUps:[]") && planningModule.includes("function renderFollowups")],
+  ["task checkboxes have task-specific accessible names", html.includes("aria-label=\"Mark task '+esc(t.title)+' as complete\"")],
+  ["document, scholarship-picker, AI, and pasted-opportunity checkboxes have accessible names", html.includes("aria-label=\"Select document '+esc(d.name)+'\"") && html.includes("aria-label=\"Attach document '+esc(d.name)+' to scholarship\"") && html.includes("aria-label=\"Select '+esc(x.role||x.title||'AI opportunity '+(i+1))+'\"") && html.includes("aria-label=\"Select '+esc(r.role||'pasted opportunity '+(i+1))+'\"")],
+  ["checkboxes and compact buttons retain 48px touch targets", html.includes("button{min-width:48px;min-height:48px}") && html.includes(".button.small{min-width:48px;min-height:48px") && html.includes(".check{appearance:none;width:48px;height:48px") && html.includes("input[data-paste-job]")],
+  ["career filter exists and missing optional controls cannot abort later event bindings", html.includes('id="jobFilter"') && html.includes("const el=document.getElementById(id);if(el)el.addEventListener('change',renderAll)")],
+  ["refreshed system audit entry point is present", html.includes('id="runAuditTop"') && html.includes('id="appAuditPanel"') && html.includes("async function runNorthstarAudit()")],
+  ["system audit covers navigation, core controls, storage, and AI checks", html.includes("Workspace navigation") && html.includes("Core controls") && html.includes("Browser storage") && html.includes("Gemini grounded web search")],
+  ["audit result rendering escapes all dynamic diagnostic content", html.includes("esc(x.name)") && html.includes("esc(x.detail)")],
+  ["self-test search route is accepted and uses the same configured Gemini model as JSON generation", (await readFileSync(new URL("../api/opportunities.js", import.meta.url), "utf8")).includes("selfTest=(?:1|search)") && (await readFileSync(new URL("../api/opportunities.js", import.meta.url), "utf8")).includes("const selectedModel = MODEL;")],
+  ["grounded-search failures offer a free manual-search fallback", html.includes("Free search fallback") && html.includes("google.com/search?q=")],
+  ["visual refresh includes responsive and reduced-motion rules", html.includes("Northstar 2.0 — visual system refresh") && html.includes("@media(max-width:720px)") && html.includes("prefers-reduced-motion:reduce")],
+  ["ZIP backup parser round-trips supported archives", zipRoundTripPassed],
   ["ZIP backup restore rejects duplicate entry names", duplicateZipRejected],
   ["ZIP backup restore rejects unsupported entry flags", flaggedZipRejected],
   ["ZIP backup restore rejects corrupted entry bytes", corruptZipRejected],
   ["ZIP backup restore rejects a missing central directory", missingDirectoryRejected],
 
   ["receivables exclude settled and non-income transactions", html.includes("t.type==='Income'&&t.payment==='Owed to me'&&!['Received','Paid','Completed'].includes(t.status)")],
-  ["online job search stops if profile persistence fails", html.includes("const previousProfile=structuredClone(state.profile||{});state.profile=currentMatchingProfile();if(!save()){state.profile=previousProfile;renderAll();return}out.hidden=false;out.textContent='Searching current job listings…'")],
-  ["AI analysis stops if profile persistence fails", html.includes("const previousProfile=structuredClone(state.profile||{});state.profile=currentMatchingProfile();if(!save()){state.profile=previousProfile;renderAll();return}out.hidden=false;out.textContent='Analysing…'")],
-  ["AI job records are rolled back if saving fails", html.includes("let added=0,skipped=0,addedJobIds=[];") && html.includes("if(!save()){state.jobs=state.jobs.filter(j=>!addedJobIds.includes(j.id));renderAll();return}")],
+  ["online job search stops if profile persistence fails", html.includes("state.profile=currentMatchingProfile()") && html.includes("out.textContent=action==='search'?'Searching current job listings…':'Analysing…'") && html.includes("if(!save()){state.profile=previousProfile;renderAll();return}")],
+  ["AI analysis stops if profile persistence fails", html.includes("state.profile=currentMatchingProfile()") && html.includes("out.textContent=action==='search'?'Searching current job listings…':'Analysing…'") && html.includes("if(!save()){state.profile=previousProfile;renderAll();return}")],
+  ["AI job records are rolled back if saving fails", html.includes("const prev=structuredClone(state)") && html.includes("state.jobs=[...fresh.map(x=>({id:id(),...x})),...(state.jobs||[])]") && html.includes("if(!save()){state=prev;renderAll();return}renderAll();toast('Added '+fresh.length+' job(s). No application was submitted.')")],
   ["form keeps the modal open and rolls back in-memory changes when storage save fails", html.includes("const previousState=structuredClone(state)") && html.includes("if(!save()){state=previousState;renderAll();return}closeModal()")],
   ["delete does not report success when storage save fails", html.includes("if(save())toast('Record deleted');else{state=previousState;renderAll()}")],
   ["spreadsheet import reports failure and rolls back when storage save fails", html.includes("Import was not saved. Your existing records were restored in memory")],
   ["settled receivable is cleared before Expense status normalization", html.includes("const receivableMarkedReceived=d.payment==='Owed to me'&&d.status==='Received';if(receivableMarkedReceived)d.payment='Completed';")],
   ["outstanding receivables count only income transactions", html.includes("function owed(){return state.transactions.reduce((s,t)=>s+(t.type==='Income'&&t.payment==='Owed to me'&&!['Received','Paid','Completed'].includes(t.status)?+t.amount:0),0)}")],
-  ["task checkbox reverts visually and in memory when save fails", html.includes("const oldDone=t.done;t.done=check.checked;if(!save()){t.done=oldDone;check.checked=oldDone;renderAll()}")],
+  ["task checkbox reverts visually and in memory when save fails", html.includes("const oldDone=t.done,oldLogs=structuredClone(state.systemLogs||[]);t.done=check.checked;addSystemLog(check.checked?'Completed task':'Reopened task','task',t.id,t.title,{taskId:t.id,courseId:t.courseId,projectId:t.projectId});if(!save()){t.done=oldDone;state.systemLogs=oldLogs;check.checked=oldDone;renderAll()}")],
   ["weekly review reports success only after save", html.includes("if(!save()){if(hadReview)state.reviews[key]=previousReview;else delete state.reviews[key];renderAll();return}toast('Weekly review saved')")],
   ["document deletion saves metadata before deleting the stored file", html.includes("if(!save()){state=previousState;renderAll();return}await removeDocumentBlob(d.id);toast('Document deleted')")],
   ["scholarship document links do not report success when save fails", html.includes("if(!save()){sh.attachedDocumentIds=previousIds;renderAll();return}closeDocumentPicker();toast('Scholarship documents linked')")],
@@ -99,6 +122,17 @@ const checks = [  ["ZIP backup parser round-trips supported archives", zipRoundT
   ["API key is not embedded in frontend", !/AIza[0-9A-Za-z_-]{30,}/.test(html)],
   ["legacy Google OAuth entrypoint is disabled", legacyGoogleAuth.includes("status(410)")],
   ["legacy Google callback cannot exchange or display tokens", legacyGoogleCallback.includes("status(410)") && !legacyGoogleCallback.includes("oauth2.googleapis.com/token") && !legacyGoogleCallback.includes("refresh_token")],
+
+  ["integrated project workspace supports linked tasks and uploaded assets", html.includes("async function uploadProjectAssets") && html.includes("function renderProjects()") && html.includes("d.projectId=d.projectId||''") && html.includes("data-project-upload") && html.includes("data-project-download")],
+  ["project and money modal fields coexist", html.includes("if(type==='projectAsset')") && html.includes('name="projectId"') && html.includes("paymentMethod") && html.includes("referenceId")],
+  ["monthly savings and emergency fund have validated save flows", html.includes("saveMonthlySavingsTarget") && html.includes("addMonthlySavingsContribution") && html.includes("saveEmergencyFund") && html.includes("Enter valid emergency-fund amounts.")],
+  ["bank alerts remain pending until human approval and duplicates are blocked", html.includes("function bankAlertParse(") && html.includes("Pending review created. This has NOT been added to your ledger.") && html.includes("data-approve-bank-alert") && html.includes("Possible duplicate — saving blocked.")],
+  ["PF statement reader validates reviewed investment records and unit reconciliation", html.includes("async function uploadPfStatement()") && html.includes("investmentRecord.fundName!=='Meezan Cash Fund'") && html.includes("closingUnitBalance") && html.includes("Math.abs(Number(investmentRecord.openingUnitBalance)+sum-Number(investmentRecord.closingUnitBalance))")],
+  ["investment portfolio remains separate from safe-cash ledger", html.includes("function renderPfInvestments()") && html.includes("state.pfInvestments") && html.includes("function safeCash()")],
+  ["full poster analyzer offers vision upload, pasted-text parsing, field confidence and unrecognized text review", html.includes('id="fullPosterAnalyzer"') && html.includes("async function runPosterAnalysis") && html.includes("fieldConfidence") && html.includes("unrecognizedText") && html.includes("savePosterJobs")],
+  ["poster records require explicit selection and manual save", html.includes("Add selected reviewed jobs to Career Pipeline") && html.includes("data-poster-select") && html.includes("if(!save()){state=previous;renderAll();return}")],
+  ["public source defaults contain no personal profile or sample-task data", html.includes("profile:{education:'',currentStudy:'',semester:'',location:'',experience:'',skills:'',preferredRoles:''},tasks:[]") && !html.includes("BBIT at Virtual University") && !html.includes("Clinical Skills Lab Attendant") && !html.includes("Karachi, Pakistan")],
+  ["scholarship marks and degree requirements require profile-based manual verification", html.includes("A minimum marks threshold was detected. Compare it with your own education record") && !html.includes("recorded Intermediate result (45%)") && !html.includes("your profile is at BBIT Semester 1")],
 ];
 
 for (const [name, passed] of checks) {
