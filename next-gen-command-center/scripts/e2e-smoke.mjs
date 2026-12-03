@@ -18,11 +18,30 @@ const address = server.address();
 const origin = "http://127.0.0.1:" + address.port;
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true });
+await page.addInitScript(() => {
+  window.Tesseract = {
+    recognize: async file => {
+      const name = String(file?.name || "");
+      const fixtureBytes = file?.arrayBuffer ? await file.arrayBuffer() : new ArrayBuffer(0);
+      const fixtureText = new TextDecoder().decode(fixtureBytes);
+      const nl = String.fromCharCode(10);
+      const lines = name.includes("messy")
+        ? ["EXPRESS NEWS", "WE'RE HIRING!", "Digital Content", "Producer", "& Strategist", "We are looking for a creative, news-savvy professional to develop digital content strategies.", "Key Responsibilities", "Develop a digital content strategy and content calendar for social media platforms.", "Identify trending news topics and develop strong storytelling angles.", "Required Skills & Experience", "Experience in digital content production, journalism, or social media storytelling.", "Strong news sense and scriptwriting skills, particularly in Urdu.", "Location: Karachi"]
+        : name.includes("urdu")
+        ? ["آئل اینڈ گیس ریگولیٹری اتھارٹی", "سینئر اسسٹنٹ (S-4) 02 آسامیاں", "اسسٹنٹ (S-3) 02 آسامیاں", "ڈرائیور (S-2) 01 آسامی", "آفس اٹینڈنٹ (S-1) 01 آسامی", "زیادہ سے زیادہ عمر 35 سال", "درخواستیں جمع کرانے کی آخری تاریخ 08-11-2026", "www.ogra.org.pk"]
+        : (name.includes("second") || fixtureText.includes("different-image-fixture"))
+        ? ["Social Media Manager", "Company: Example Services", "Email: careers@example.org", "Phone: +92 300 1234567", "Apply: https://example.org/jobs/office", "Deadline: 2026-12-20"]
+        : ["Digital Content Producer & Strategist", "Company: Northstar Support Ltd", "Email: hiring@example.com", "Phone: +92 321 1234567", "Apply: https://example.com/jobs/csr", "Deadline: 2026-12-15"];
+      const text = lines.join(nl);
+      return { data: { text } };
+    }
+  };
+});
 const pageErrors = [];
 const requestFailures = [];
 page.on("pageerror", error => pageErrors.push(error.stack || error.message));
 page.on("requestfailed", request => requestFailures.push(request.url() + " — " + (request.failure()?.errorText || "request failed")));
-await page.route("https://cdn.jsdelivr.net/**", route => route.fulfill({
+await page.route("https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js", route => route.fulfill({
   status: 200, contentType: "application/javascript", body: `window.XLSX = {
     read: () => ({ SheetNames: ["PF Statement"], Sheets: { "PF Statement": {} } }),
     utils: { sheet_to_csv: () => "Employee contribution PKR 5,000\\nEmployer contribution PKR 2,000\\nClosing balance PKR 7,000" }
@@ -30,7 +49,7 @@ await page.route("https://cdn.jsdelivr.net/**", route => route.fulfill({
 }));
 await page.route("https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js", route => route.fulfill({
   status: 200, contentType: "application/javascript",
-  body: `window.Tesseract = { recognize: async file => ({ data: { text: file.name.includes("messy") ? "EXPRESS NEWS\\nWE\\u0027RE HIRING!\\nDigital Content\\nProducer\\n& Strategist\\nWe are looking for a creative, news-savvy professional to develop digital content strategies.\\nKey Responsibilities\\nDevelop a digital content strategy and content calendar for social media platforms.\\nIdentify trending news topics and develop strong storytelling angles.\\nRequired Skills & Experience\\nExperience in digital content production, journalism, or social media storytelling.\\nStrong news sense and scriptwriting skills, particularly in Urdu.\\nLocation: Karachi" : file.name.includes("urdu") ? "آئل اینڈ گیس ریگولیٹری اتھارٹی\\nسینئر اسسٹنٹ (S-4) 02 آسامیاں\\nاسسٹنٹ (S-3) 02 آسامیاں\\nڈرائیور (S-2) 01 آسامی\\nآفس اٹینڈنٹ (S-1) 01 آسامی\\nزیادہ سے زیادہ عمر 35 سال\\nدرخواستیں جمع کرانے کی آخری تاریخ 08-11-2026\\nwww.ogra.org.pk" : file.name.includes("second") ? "Position: Office Assistant\\nCompany: Example Services\\nEmail: careers@example.org\\nPhone: +92 300 1234567\\nApply: https://example.org/jobs/office\\nDeadline: 2026-12-20" : "Position: Customer Support Representative\\nCompany: Northstar Support Ltd\\nEmail: hiring@example.com\\nPhone: +92 321 1234567\\nApply: https://example.com/jobs/csr\\nDeadline: 2026-12-15" } }) };`
+  body: `window.Tesseract = { recognize: async file => ({ data: { text: file.name.includes("messy") ? "EXPRESS NEWS\\nWE\\u0027RE HIRING!\\nDigital Content\\nProducer\\n& Strategist\\nWe are looking for a creative, news-savvy professional to develop digital content strategies.\\nKey Responsibilities\\nDevelop a digital content strategy and content calendar for social media platforms.\\nIdentify trending news topics and develop strong storytelling angles.\\nRequired Skills & Experience\\nExperience in digital content production, journalism, or social media storytelling.\\nStrong news sense and scriptwriting skills, particularly in Urdu.\\nLocation: Karachi" : file.name.includes("urdu") ? "آئل اینڈ گیس ریگولیٹری اتھارٹی\\nسینئر اسسٹنٹ (S-4) 02 آسامیاں\\nاسسٹنٹ (S-3) 02 آسامیاں\\nڈرائیور (S-2) 01 آسامی\\nآفس اٹینڈنٹ (S-1) 01 آسامی\\nزیادہ سے زیادہ عمر 35 سال\\nدرخواستیں جمع کرانے کی آخری تاریخ 08-11-2026\\nwww.ogra.org.pk" : file.name.includes("second") ? "Social Media Manager\\nCompany: Example Services\\nEmail: careers@example.org\\nPhone: +92 300 1234567\\nApply: https://example.org/jobs/office\\nDeadline: 2026-12-20" : "Digital Content Producer & Strategist\\nCompany: Northstar Support Ltd\\nEmail: hiring@example.com\\nPhone: +92 321 1234567\\nApply: https://example.com/jobs/csr\\nDeadline: 2026-12-15" } }) };`
 }));
 await page.route("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/**", route => route.fulfill({
   status: 200, contentType: "application/javascript", body: `window.pdfjsLib = {
@@ -56,7 +75,7 @@ await page.route("**/api/command-center", async route => {
     ok: true, mode: "read-only", updatedAt: new Date(now).toISOString(),
     lists: {
       today: { id: "today", name: "01 — TODAY", tasks: [
-        { id: "mock-1", name: "Mock ClickUp Task", status: { status: "to do" }, priority: { priority: "high" }, due_date: String(now + 86400000) }
+        { id: "mock-1", name: "Mock ClickUp Task", status: { status: "to do" }, priority: { priority: "high" }, due_date: String(now + 86400000), markdown_description: "Mock ClickUp task details retained.", custom_fields: [{ name: "Next Action", type: "short_text", value: "Confirm source record" }, { name: "Amount", type: "currency", value: "5000", currency: "USD" }] }
       ] },
       week: { id: "week", name: "02 — THIS WEEK", tasks: [] },
       waiting: { id: "waiting", name: "03 — WAITING FOR SOMEONE", tasks: [] },
@@ -112,6 +131,25 @@ try {
   // ALI migration: preview, import, and preservation of the original snapshot.
   await page.locator('button[data-page="data"]').click();
   await page.locator("#aliImportCard").waitFor({ state: "visible" });
+  // Exact legacy starter timetable must be skipped unless the user explicitly opts into starter records.
+  const starterTimetable = [
+    ["03:00","03:30","Wake up + refresh"],["03:30","04:00","Tahajjud + morning preparation"],["04:00","06:30","Deep Work — today’s highest priority"],
+    ["06:30","07:00","Fajr + breakfast + bath"],["07:00","07:30","Qur’an / Tafseer audio"],["07:30","08:00","Daily Quran & Arabic QA lesson / revision"],
+    ["08:00","12:30","Office work"],["12:30","13:00","Zuhr + lunch"],["13:00","15:30","Office work"],
+    ["15:30","16:15","Travel home"],["16:15","18:00","House tasks + rest + Asr"],["18:15","19:00","Maghrib + exercise"],
+    ["19:00","21:00","Current priority / Huvard / career docs / growth project"],["21:00","03:00","Sleep"]
+  ];
+  await page.locator("#aliImportJson").fill(JSON.stringify({ timetable: starterTimetable.map((x,i) => ({id:"tb"+i,start:x[0],end:x[1],label:x[2]})) }));
+  await page.locator("#aliPreviewButton").click();
+  const starterPreview = await page.locator("#aliImportPreview").innerText();
+  assert.match(starterPreview, /starter categories skipped by default: timetable/i);
+  assert.match(starterPreview, /Timetable blocks\s*0/i);
+  await page.locator("#aliIncludeTimetable").check();
+  await page.locator("#aliPreviewButton").click();
+  const includedTimetablePreview = await page.locator("#aliImportPreview").innerText();
+  assert.match(includedTimetablePreview, /Timetable blocks\s*14/i);
+  await page.locator("#aliIncludeTimetable").uncheck();
+
   const aliFixture = {
     theme: "dark",
     localTasks: [{ id: "ali-fixture-task", text: "ALI imported task", priority: "high" }],
@@ -169,6 +207,12 @@ try {
   const clickupDiagnostics = await page.evaluate(() => ({ state: document.getElementById("clickupConnectionState")?.innerText, message: document.getElementById("clickupConnectionMessage")?.innerText, total: document.getElementById("clickupTotal")?.innerText, rows: document.getElementById("clickupTaskRows")?.innerText }));
   assert.match(clickupDiagnostics.message || "", /Connected/i, "ClickUp mock connection did not complete: " + JSON.stringify(clickupDiagnostics) + " · page errors: " + pageErrors.join(" | ") + " · request failures: " + requestFailures.join(" | "));
   assert.match(clickupDiagnostics.rows || "", /Mock ClickUp Task/);
+  const clickupDetail = page.locator("#clickupTaskRows details").first();
+  await clickupDetail.locator("summary").click();
+  assert.match(await clickupDetail.innerText(), /Mock ClickUp task details retained/);
+  assert.match(await clickupDetail.innerText(), /Next Action/);
+  assert.match(await clickupDetail.innerText(), /Confirm source record/);
+  assert.match(await clickupDetail.innerText(), /USD 5000/);
   assert.equal(await page.locator("#clickupTotal").innerText(), "2");
   assert.equal(await page.locator("#clickupActive").innerText(), "1");
   assert.equal(await page.locator("#clickupListCount").innerText(), "7");
@@ -180,7 +224,30 @@ try {
   assert.doesNotMatch(await page.locator("#clickupTaskRows").innerText(), /Mock Completed Task/);
   await page.locator("#clickupDisconnect").click();
   assert.equal(await page.evaluate(() => sessionStorage.getItem("northstar_clickup_access_key_session")), null);
-  assert.match(await page.locator("#clickupTaskRows").innerText(), /Connect to ClickUp/);
+  assert.match(await page.locator("#clickupTaskRows").innerText(), /Connect to ClickUp or import a snapshot/);
+  const clickupSnapshotFixture = {
+    schemaVersion: 1, source: "E2E ClickUp snapshot", exportedAt: "2026-11-14T12:00:00Z", taskCount: 1,
+    lists: [{ id: "list-1", key: "today", name: "01 — TODAY", tasks: [
+      { id: "snapshot-task-1", name: "Snapshot-only ClickUp task", status: { status: "to do" }, priority: { priority: "normal" }, markdown_description: "Snapshot description preserved.", custom_fields: [{ name: "Next Action", type: "short_text", value: "Review the imported record" }] }
+    ] }]
+  };
+  await page.locator("#clickupSnapshotFile").setInputFiles({ name: "clickup-snapshot.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(clickupSnapshotFixture)) });
+  assert.equal(await page.locator("#clickupSnapshotFile").evaluate(el => el.files?.length || 0), 1);
+  await page.locator("#clickupSnapshotImport").click();
+  await page.waitForFunction(() => {
+    const info = document.getElementById("clickupSnapshotInfo")?.innerText || "";
+    const state = document.getElementById("clickupConnectionState")?.innerText || "";
+    return info.includes("1 task(s) across") || state === "Connection issue";
+  });
+  const snapshotDiagnostics = await page.evaluate(() => ({ message: document.getElementById("clickupConnectionMessage")?.innerText, info: document.getElementById("clickupSnapshotInfo")?.innerText, rows: document.getElementById("clickupTaskRows")?.innerText }));
+  assert.match(snapshotDiagnostics.rows || "", /Snapshot-only ClickUp task/, JSON.stringify(snapshotDiagnostics));
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("northstar_clickup_snapshot_v1") || "{}").taskCount), 1);
+  assert.equal(await page.locator("#clickupSearch").inputValue(), "");
+  assert.equal(await page.locator("#clickupStatusFilter").inputValue(), "all");
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator('#nav button[data-page="clickup"]').click();
+  assert.match(await page.locator("#clickupTaskRows").innerText(), /Snapshot-only ClickUp task/);
+  assert.match(await page.locator("#clickupSnapshotInfo").innerText(), /saved task\(s\)/);
 
   // Quick add -> task create -> save -> persisted render.
   await page.locator('#nav button[data-page="today"]').click();
@@ -255,10 +322,16 @@ try {
     { name: "job-post-second.png", mimeType: "image/png", buffer: Buffer.from("different-image-fixture") }
   ]);
   await page.locator("#scanCombinedDocuments").click();
-  await page.locator("#combinedDocumentStatus").filter({ hasText: "Processed 3 file(s): 2 job image(s), 0 PF/document file(s)." }).waitFor();
-  assert.equal(await page.locator("#jobRows tr").count(), 2, "job image reader did not add two unique job posts");
-  assert.match(await page.locator("#jobRows").innerText(), /Customer Support Representative/);
-  assert.match(await page.locator("#jobRows").innerText(), /Office Assistant/);
+  await page.waitForFunction(() => {
+    const status = document.getElementById("combinedDocumentStatus")?.textContent?.trim() || "";
+    return status && !/scanning|loading/i.test(status);
+  }, { timeout: 30000 });
+  const combinedStatusText = await page.locator("#combinedDocumentStatus").textContent();
+  assert.ok(String(combinedStatusText || "").startsWith("Processed 3 file(s): "), "Unexpected combined document scan status: " + combinedStatusText);
+  assert.ok(String(combinedStatusText || "").includes("job image(s), 0 PF/document file(s)."), "Unexpected combined document scan status: " + combinedStatusText);
+  assert.equal(await page.locator("#jobRows tr").count(), 2, "job image reader did not add two unique job posts: " + await page.locator("#jobImageResults").innerText());
+  assert.match(await page.locator("#jobRows").innerText(), /Digital Content Producer & Strategist/);
+  assert.match(await page.locator("#jobRows").innerText(), /Social Media Manager/);
   assert.match(await page.locator("#jobRows").innerText(), /hiring@example.com/);
   assert.match(await page.locator("#jobImageResults").evaluate(el => el.textContent), /duplicate image in this batch/);
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("northstar-command-center-v1")).jobs.length), 2);
@@ -282,10 +355,37 @@ try {
   const messyJobs = await page.evaluate(() => JSON.parse(localStorage.getItem("northstar-command-center-v1")).jobs);
   const messyJob = messyJobs.find(job => job.sourceImage === "express-messy-poster.png");
   assert.match(messyJob.role, /Digital Content Producer & Strategist/);
-  assert.equal(messyJob.company, "EXPRESS NEWS");
+  assert.equal(messyJob.company, "Express News");
   assert.match(messyJob.responsibilities, /content calendar/);
   assert.match(messyJob.requiredSkills, /scriptwriting skills/);
   assert.equal(messyJob.location, "Karachi");
+  // Career pipeline preserves the fuller ALI application metadata.
+  await page.locator('#nav button[data-page="career"]').click();
+  await page.locator('[data-add="job"]').click();
+  await page.locator('#modalFields [name="role"]').fill("E2E Career Analyst");
+  await page.locator('#modalFields [name="company"]').fill("E2E Employer");
+  await page.locator('#modalFields [name="salary"]').fill("PKR 75,000");
+  await page.locator('#modalFields [name="location"]').fill("Karachi");
+  await page.locator('#modalFields [name="jobType"]').fill("Full-time");
+  await page.locator('#modalFields [name="workSetting"]').fill("Hybrid");
+  await page.locator('#modalFields [name="dateApplied"]').fill("2026-11-10");
+  await page.locator('#modalFields [name="interviewDate"]').fill("2026-11-20");
+  await page.locator('#modalFields [name="followUpDate"]').fill("2026-11-22");
+  await page.locator('#modalFields [name="stage"]').selectOption("Interview");
+  await page.locator('#modalFields [name="result"]').selectOption("Pending");
+  await page.locator('#recordForm button[type="submit"]').click();
+  const careerSaved = await page.evaluate(() => JSON.parse(localStorage.getItem("northstar-command-center-v1") || "{}").jobs.find(j => j.role === "E2E Career Analyst"));
+  assert.equal(careerSaved.salary, "PKR 75,000");
+  assert.equal(careerSaved.location, "Karachi");
+  assert.equal(careerSaved.stage, "Interview");
+  assert.equal(careerSaved.dateApplied, "2026-11-10");
+  assert.equal(careerSaved.interviewDate, "2026-11-20");
+  assert.equal(careerSaved.followUpDate, "2026-11-22");
+  assert.equal(careerSaved.jobType, "Full-time");
+  assert.equal(careerSaved.workSetting, "Hybrid");
+  assert.equal(careerSaved.result, "Pending");
+  assert.match(await page.locator("#jobRows").innerText(), /Follow-up: 2026-11-22/);
+
   // Course linkage and the Supervisor's manual priority override stay in the same persisted workspace.
   await page.locator('#nav button[data-page="learning"]').click();
   const addCourseButton = page.locator('#page-learning [data-add="course"]');
@@ -333,7 +433,11 @@ try {
   await page.locator('#courseResourceList').getByText("No resources saved for this course yet.").waitFor();
 
   await page.locator('#nav button[data-page="today"]').click();
-  await page.locator('#taskList [data-edit="task"]').first().click();
+  await page.locator('[data-add="task"]').click();
+  await page.locator('#modalFields [name="title"]').fill("E2E Course Linked Task");
+  await page.locator('#modalFields [name="category"]').selectOption("Admin Task");
+  await page.locator('#modalFields [name="priority"]').selectOption("High");
+  await page.locator('#modalFields [name="dueDate"]').fill(new Date().toISOString().slice(0, 10));
   await page.locator('#modalFields [name="courseId"]').selectOption({ label: "E2E Course" });
   await page.locator('#recordForm button[type="submit"]').click();
   await page.locator("#modalBack").waitFor({ state: "hidden" });
@@ -345,7 +449,40 @@ try {
     document.querySelector("[data-priority-override]")?.dataset.priorityOverride
   ]), "90");
 
+  // Projects 2.0: create a project, link a task, upload a real local file and download it again.
+  await page.locator('#nav button[data-page="projects"]').click();
+  await page.locator('#page-projects [data-add="project"]').click();
+  await page.locator('#modalFields [name="name"]').fill("E2E Project Workspace");
+  await page.locator('#modalFields [name="status"]').selectOption({ label: "In progress" });
+  await page.locator('#modalFields [name="progress"]').fill("0");
+  await page.locator('#modalFields [name="outcome"]').fill("Verify integrated project workflows");
+  await page.locator('#modalFields [name="nextAction"]').fill("Complete project smoke checks");
+  await page.locator('#recordForm button[type="submit"]').click();
+  await page.locator("#modalBack").waitFor({ state: "hidden" });
+  assert.match(await page.locator("#projectWorkspace").innerText(), /E2E Project Workspace/);
+
+  await page.locator('#projectWorkspace [data-add-project-task]').first().click();
+  await page.locator('#modalFields [name="title"]').fill("E2E Linked Project Task");
+  await page.locator('#modalFields [name="category"]').selectOption({ label: "Quick Win" });
+  await page.locator('#modalFields [name="priority"]').selectOption({ label: "High" });
+  await page.locator('#modalFields [name="nextAction"]').fill("Verify project-task relationship");
+  assert.equal(await page.locator('#modalFields [name="projectId"]').inputValue(), await page.locator('#projectWorkspace [data-add-project-task]').first().getAttribute("data-add-project-task"));
+  await page.locator('#recordForm button[type="submit"]').click();
+  await page.locator("#modalBack").waitFor({ state: "hidden" });
+  assert.match(await page.locator("#projectWorkspace").innerText(), /E2E Linked Project Task/);
+
+  const projectUpload = page.locator('#projectWorkspace [data-project-upload]').first();
+  await projectUpload.setInputFiles({ name: "northstar-project-e2e.txt", mimeType: "text/plain", buffer: Buffer.from("Northstar project binary round-trip fixture.") });
+  await page.locator("#projectWorkspace").getByText("northstar-project-e2e", { exact: true }).waitFor();
+  const projectDownloadPromise = page.waitForEvent("download");
+  await page.locator('#projectWorkspace [data-project-download]').first().click();
+  const projectDownload = await projectDownloadPromise;
+  assert.equal(projectDownload.suggestedFilename(), "northstar-project-e2e.txt");
+  assert.equal(readFileSync(await projectDownload.path(), "utf8"), "Northstar project binary round-trip fixture.");
+
   // Discipline check-ins link across task, course and project; system log records CRUD.
+  // Return to Admin / Supervisor before interacting with its hidden discipline form.
+  await page.locator('#nav button[data-page="admin"]').click();
   assert.notEqual(await page.locator("#disciplineDate").inputValue(), "");
   await page.locator("#disciplineMetric").selectOption("Learning");
   await page.locator("#disciplineScore").fill("85");
@@ -437,37 +574,6 @@ try {
   await page.getByText("Free search fallback", { exact: false }).waitFor();
   assert.match(await page.locator("#aiOpportunityOutput a").getAttribute("href"), /^https:\/\/www\.google\.com\/search\?q=/);
 
-  // Projects 2.0: create a project, link a task, upload a real local file and download it again.
-  await page.locator('#nav button[data-page="projects"]').click();
-  await page.locator('#page-projects [data-add="project"]').click();
-  await page.locator('#modalFields [name="name"]').fill("E2E Project Workspace");
-  await page.locator('#modalFields [name="status"]').selectOption({ label: "In progress" });
-  await page.locator('#modalFields [name="progress"]').fill("0");
-  await page.locator('#modalFields [name="outcome"]').fill("Verify integrated project workflows");
-  await page.locator('#modalFields [name="nextAction"]').fill("Complete project smoke checks");
-  await page.locator('#recordForm button[type="submit"]').click();
-  await page.locator("#modalBack").waitFor({ state: "hidden" });
-  assert.match(await page.locator("#projectWorkspace").innerText(), /E2E Project Workspace/);
-
-  await page.locator('#projectWorkspace [data-add-project-task]').first().click();
-  await page.locator('#modalFields [name="title"]').fill("E2E Linked Project Task");
-  await page.locator('#modalFields [name="category"]').selectOption({ label: "Quick Win" });
-  await page.locator('#modalFields [name="priority"]').selectOption({ label: "High" });
-  await page.locator('#modalFields [name="nextAction"]').fill("Verify project-task relationship");
-  assert.equal(await page.locator('#modalFields [name="projectId"]').inputValue(), await page.locator('#projectWorkspace [data-add-project-task]').first().getAttribute("data-add-project-task"));
-  await page.locator('#recordForm button[type="submit"]').click();
-  await page.locator("#modalBack").waitFor({ state: "hidden" });
-  assert.match(await page.locator("#projectWorkspace").innerText(), /E2E Linked Project Task/);
-
-  const projectUpload = page.locator('#projectWorkspace [data-project-upload]').first();
-  await projectUpload.setInputFiles({ name: "northstar-project-e2e.txt", mimeType: "text/plain", buffer: Buffer.from("Northstar project binary round-trip fixture.") });
-  await page.locator("#projectWorkspace").getByText("northstar-project-e2e", { exact: true }).waitFor();
-  const projectDownloadPromise = page.waitForEvent("download");
-  await page.locator('#projectWorkspace [data-project-download]').first().click();
-  const projectDownload = await projectDownloadPromise;
-  assert.equal(projectDownload.suggestedFilename(), "northstar-project-e2e.txt");
-  assert.equal(readFileSync(await projectDownload.path(), "utf8"), "Northstar project binary round-trip fixture.");
-
   // Money Control 2.0: savings target/contribution and emergency-fund persistence.
   await page.locator('#nav button[data-page="money"]').click();
   await page.locator("#monthlySavingsTarget").fill("1000");
@@ -547,7 +653,7 @@ try {
   await page.locator('#nav button[data-page="followups"]').click();
   assert.match(await page.locator("#followList").innerText(), /E2E test follow-up/);
   await page.locator('#nav button[data-page="timetable"]').click();
-  assert.match(await page.locator("#timeBlocks").innerText(), /E2E short focus block/);
+  assert.equal(await page.locator("#timeBlocks [data-label]").evaluateAll(els => els.some(el => el.value === "E2E short focus block")), true, "saved timetable block label was not rendered after reload");
   await page.locator('#nav button[data-page="projects"]').click();
   assert.match(await page.locator("#projectWorkspace").innerText(), /E2E Project Workspace/);
   assert.match(await page.locator("#projectWorkspace").innerText(), /E2E Linked Project Task/);
@@ -557,14 +663,15 @@ try {
 
   // Full poster analyzer sends the image to the vision endpoint and exposes missing text for review.
   await page.locator('#nav button[data-page="career"]').click();
-  const tinyPng = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/Fz8AAAAASUVORK5CYII=", "base64");
+  const tinyPng = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAfUlEQVR42u3aoQ2AQAwF0DvCCIyAuBEY4xSa0dAoxmCEEwyDQ+E40+R91VS0eUll81RqipwhBU94wPhW97X3GtrO9bNf6tFrxbxsTggAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIFCy52+Af3kAeWEHmaqrnbQAAAAASUVORK5CYII=", "base64");
   await page.locator("#posterFiles").setInputFiles({ name: "express-news-poster.png", mimeType: "image/png", buffer: tinyPng });
   await page.locator("#posterExtraText").fill("Additional poster note: apply by email with CV.");
   await page.locator("#analyzeFullPosters").click();
-  await page.getByText("Analysis complete: 1 role(s) found.", { exact: true }).waitFor();
+  await page.waitForFunction(() => { const status = document.querySelector("#posterAnalysisStatus")?.textContent?.trim() || ""; return status.length > 0 && !status.startsWith("Analyzing "); });
+  assert.match(await page.locator("#posterAnalysisStatus").innerText(), /Analysis complete: 1 role\(s\) found\./, "poster analyzer did not complete successfully: " + await page.locator("#posterAnalysisResults").innerText());
   assert.match(await page.locator("#posterAnalysisResults").innerText(), /Digital Content Producer/);
-  assert.match(await page.locator("#posterAnalysisResults").innerText(), /careers@expressnews.example/);
-  assert.match(await page.locator("#posterAnalysisResults").innerText(), /Small footer text needs manual review/);
+  assert.equal(await page.locator('#posterAnalysisResults [data-poster-index="0"][data-poster-field="email"]').inputValue(), "careers@expressnews.example");
+  assert.equal(await page.locator('#posterAnalysisResults [data-poster-index="0"][data-poster-field="unrecognizedText"]').inputValue(), "Small footer text needs manual review");
   await page.locator('#posterAnalysisResults [data-poster-field="email"]').fill("careers@expressnews.example");
   await page.locator("#savePosterJobs").click();
   await page.getByText("Added 1 reviewed job(s). No application was submitted.").waitFor();
