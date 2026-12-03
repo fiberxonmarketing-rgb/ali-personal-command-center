@@ -22,11 +22,20 @@ function defaultFlags(s) {
  f.learning=lessons.length===16&&lessons.every((x,i)=>x.id==="QA-"+String(i+1).padStart(2,"0")&&x.title==="Lesson "+(i+1)&&x.status===(i===0?"in_progress":"locked")&&!x.dateCompleted);
  const steps=arr(obj(s.growth).steps);
  f.growth=obj(s.growth).title==="Personal Branding + Home Services"&&steps.length===3&&steps.map(x=>x.text).join("|")==="Define positioning|Build 3 portfolio case studies|Publish one piece of content weekly"&&steps.every(x=>!x.done);
+ const starterTimetable=[
+  ["03:00","03:30","Wake up + refresh"],["03:30","04:00","Tahajjud + morning preparation"],["04:00","06:30","Deep Work — today’s highest priority"],
+  ["06:30","07:00","Fajr + breakfast + bath"],["07:00","07:30","Qur’an / Tafseer audio"],["07:30","08:00","Daily Quran & Arabic QA lesson / revision"],
+  ["08:00","12:30","Office work"],["12:30","13:00","Zuhr + lunch"],["13:00","15:30","Office work"],
+  ["15:30","16:15","Travel home"],["16:15","18:00","House tasks + rest + Asr"],["18:15","19:00","Maghrib + exercise"],
+  ["19:00","21:00","Current priority / Huvard / career docs / growth project"],["21:00","03:00","Sleep"]
+ ];
+ const savedTimetable=arr(s.timetable);
+ f.timetable=savedTimetable.length===starterTimetable.length&&savedTimetable.every((x,i)=>str(x.start)===starterTimetable[i][0]&&str(x.end)===starterTimetable[i][1]&&str(x.label)===starterTimetable[i][2]);
  return f;
 }
-function build(s,replaceTimetable,includeDefaults) {
+function build(s,replaceTimetable,includeDefaults,includeTimetable) {
  if(!s||typeof s!=="object"||Array.isArray(s)||!["localTasks","timetable","dailyLog","money","waiting","scholarships","career","learning","growth","archive"].some(k=>Object.prototype.hasOwnProperty.call(s,k))) throw Error("This JSON does not look like ALI workspace data.");
- const flags=defaultFlags(s),skip=k=>flags[k]&&!includeDefaults;
+ const flags=defaultFlags(s),skip=k=>flags[k]&&(k==="timetable"?!includeTimetable:!includeDefaults);
  const tasks=[],transactions=[],jobs=[],scholarships=[],courses=[],projects=[],followUps=[],systemLogs=[],timetable=[],timetableLog={};
  arr(s.localTasks).forEach((x,i)=>{const title=str(x.text||x.title);if(title)tasks.push({id:uid("ali_task",x.id,i),title,category:"Quick Win",priority:str(x.priority).toLowerCase()==="high"?"High":str(x.priority).toLowerCase()==="low"?"Low":"Normal",nextAction:"Imported from ALI local tasks",done:!!x.done,source:"ALI"});});
  const m=obj(s.money);
@@ -44,10 +53,10 @@ function build(s,replaceTimetable,includeDefaults) {
  const g=obj(s.growth),steps=arr(g.steps).filter(x=>!skip("growth")),gTitle=skip("growth")?"":str(g.title); let growthId="";
  if(gTitle||steps.length){growthId=uid("ali_project","growth",0);const complete=steps.filter(x=>!!x.done).length;projects.push({id:growthId,name:gTitle||"ALI Growth Project",status:steps.length&&complete===steps.length?"Completed":complete?"In progress":"Planning",progress:steps.length?Math.round(complete/steps.length*100):0,outcome:"Imported from ALI Personal Command Center growth plan.",nextAction:str(steps.find(x=>!x.done)?.text)||"Review next milestone.",assets:[],assetDocumentIds:[],source:"ALI"});steps.forEach((x,i)=>{if(str(x.text))tasks.push({id:uid("ali_growth",x.id,i),title:str(x.text),category:"Quick Win",priority:"Normal",projectId:growthId,nextAction:"Growth project step imported from ALI.",done:!!x.done,source:"ALI"});});}
  const idMap=new Map(),ids=new Set();
- arr(s.timetable).forEach((b,i)=>{const start=str(b.start),end=str(b.end),label=str(b.label);if(!validTime(start)||!validTime(end)||start===end||!label)return;let id=uid("ali_tb",b.id,i);while(ids.has(id))id=uid("ali_tb",b.id,i);ids.add(id);if(b.id!=null)idMap.set(String(b.id),id);timetable.push({id,start,end,label,source:"ALI"});});
+ arr(skip("timetable")?[]:s.timetable).forEach((b,i)=>{const start=str(b.start),end=str(b.end),label=str(b.label);if(!validTime(start)||!validTime(end)||start===end||!label)return;let id=uid("ali_tb",b.id,i);while(ids.has(id))id=uid("ali_tb",b.id,i);ids.add(id);if(b.id!=null)idMap.set(String(b.id),id);timetable.push({id,start,end,label,source:"ALI"});});
  for(const [day,entry] of Object.entries(obj(s.dailyLog))){if(!date(day))continue;const mapped={};for(const [oldId,v] of Object.entries(obj(entry?.blocks))){const id=idMap.get(String(oldId)),st=str(v).toLowerCase();if(id&&["planned","completed","missed","skipped"].includes(st))mapped[id]=st;}if(Object.keys(mapped).length)timetableLog[day]=mapped;if(entry?.checkin)systemLogs.push({id:uid("ali_log","checkin_"+day,0),at:day+"T12:00:00.000Z",action:"ALI daily check-in",entity:"daily check-in",entityId:day,detail:"Historical ALI daily check-in marked complete."});}
  arr(s.archive).forEach((x,i)=>{if(str(x.title))systemLogs.push({id:uid("ali_archive",x.id||"archive_"+i,i),at:date(x.date)?date(x.date)+"T12:00:00.000Z":new Date().toISOString(),action:"Imported ALI archive item",entity:str(x.category)||"archive",entityId:str(x.id)||"ali-archive-"+i,detail:str(x.title)});});
- const skipped=Object.entries(flags).filter(([k,v])=>v&&!includeDefaults).map(([k])=>k);
+ const skipped=Object.entries(flags).filter(([k,v])=>v&&(k==="timetable"?!includeTimetable:!includeDefaults)).map(([k])=>k);
  return {sourceData:s,fingerprint:fingerprint(s),tasks,transactions,jobs,scholarships,courses,projects,followUps,systemLogs,timetable,timetableLog,replaceTimetable:!!replaceTimetable,counts:{localTasks:arr(s.localTasks).length,moneyTransactions:transactions.length,waiting:followUps.length,scholarships:scholarships.length,career:jobs.length,lessons:lessons.length,growthSteps:steps.length,timetable:timetable.length,historyDays:Object.keys(timetableLog).length,archive:arr(s.archive).length,skippedStarterCategories:skipped}};
 }
 function inject(){
@@ -58,8 +67,9 @@ function inject(){
  '<div class="notice">The complete original ALI JSON is retained in your Northstar backup. ClickUp credentials and API keys are not imported.</div>',
  '<div class="field" style="margin-top:10px"><label for="aliImportJson">ALI workspace JSON</label><textarea id="aliImportJson" rows="7" placeholder="Paste the JSON copied from the old ALI app here…" style="width:100%;font:11px/1.5 monospace;min-height:150px"></textarea></div>',
  '<div class="import-actions" style="margin-top:9px"><input id="aliImportFile" type="file" accept=".json,application/json" aria-label="Choose ALI workspace JSON file">',
- '<label style="display:flex;gap:8px;align-items:center;font-size:11px;margin:7px 0"><input type="checkbox" id="aliReplaceTimetable" checked> Use the imported ALI timetable (the current schedule is backed up first)</label>',
- '<label style="display:flex;gap:8px;align-items:center;font-size:11px;margin:7px 0"><input type="checkbox" id="aliIncludeDefaults"> Include preset starter/sample records if detected</label>',
+ '<label style="display:flex;gap:8px;align-items:center;font-size:11px;margin:7px 0"><input type="checkbox" id="aliReplaceTimetable" checked> Replace the current schedule with an imported timetable (backup retained)</label>',
+ '<label style="display:flex;gap:8px;align-items:center;font-size:11px;margin:7px 0"><input type="checkbox" id="aliIncludeTimetable"> Include the exact preset ALI timetable separately</label>',
+ '<label style="display:flex;gap:8px;align-items:center;font-size:11px;margin:7px 0"><input type="checkbox" id="aliIncludeDefaults"> Include all other detected starter/sample records (money, waiting, scholarships, learning, growth)</label>',
  '<button type="button" class="button" id="aliPreviewButton">Preview imported data</button><button type="button" class="button primary" id="aliImportButton" disabled>Import all ALI data</button></div>',
  '<div class="import-note" style="margin-top:10px"><b>Get the data from your old ALI site:</b> open it, press <b>F12</b>, open <b>Console</b>, and run:<br><code>copy(JSON.stringify(typeof state !== "undefined" ? state : JSON.parse(localStorage.getItem("ali_personal_command_center_v2") || "null"), null, 2))</code><br>Paste the copied JSON above, preview it, then import it.</div>',
  '<div id="aliImportPreview" class="import-status" role="status" aria-live="polite" style="margin-top:12px"></div>',
@@ -75,7 +85,7 @@ function preview(){
  try{
   const parsed=JSON.parse(raw.replace(/^\uFEFF/,"")),fp=fingerprint(parsed),meta=API.getSnapshot().aliImportMeta;
   if(meta?.fingerprint===fp)throw Error("This exact ALI export has already been imported.");
-  pending=build(parsed,$("aliReplaceTimetable").checked,$("aliIncludeDefaults").checked);pending.fingerprint=fp;
+  pending=build(parsed,$("aliReplaceTimetable").checked,$("aliIncludeDefaults").checked,$("aliIncludeTimetable").checked);pending.fingerprint=fp;
   const c=pending.counts,rows=[["Local tasks",c.localTasks],["Money records",c.moneyTransactions],["Follow-ups",c.waiting],["Scholarships",c.scholarships],["Career items",c.career],["Learning lessons",c.lessons],["Growth steps",c.growthSteps],["Timetable blocks",c.timetable],["History days",c.historyDays],["Archive items",c.archive]];
   out.innerHTML='<div class="notice"><b>Ready to import.</b> Existing Northstar data will be kept; exact duplicate records are skipped.</div><div class="mini-stats" style="margin-top:9px">'+rows.map(([k,v])=>'<div class="mini"><small>'+k+'</small><b>'+v+'</b></div>').join("")+'</div><div class="footer-note" style="margin-top:9px">'+(c.skippedStarterCategories.length?"Detected starter categories skipped by default: "+esc(c.skippedStarterCategories.join(", "))+". ":"")+(pending.replaceTimetable?"The imported ALI timetable replaces the current schedule; a rollback copy is retained.":"Current timetable remains active.")+" The original ALI JSON is saved in the backup.</div>";
   button.disabled=false;
@@ -94,7 +104,7 @@ function importData(){
 document.addEventListener("click",e=>{if(e.target.closest("#aliPreviewButton"))preview();if(e.target.closest("#aliImportButton"))importData();});
 document.addEventListener("change",async e=>{
  if(e.target.id==="aliImportFile"&&e.target.files?.[0]){try{$("aliImportJson").value=await e.target.files[0].text();preview();}catch(err){$("aliImportPreview").textContent="File read failed: "+err.message;}}
- if(e.target.id==="aliReplaceTimetable"||e.target.id==="aliIncludeDefaults")pending=null;
+ if(e.target.id==="aliReplaceTimetable"||e.target.id==="aliIncludeDefaults"||e.target.id==="aliIncludeTimetable")pending=null;
 });
 inject();
 })();
