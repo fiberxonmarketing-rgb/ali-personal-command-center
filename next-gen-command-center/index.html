@@ -1476,9 +1476,6 @@ document.addEventListener('submit',e=>{
 document.addEventListener('click',e=>{const b=e.target.closest('[data-planning-remove]');if(!b)return;const kind=b.dataset.planningRemove,id=b.dataset.id,snap=window.NorthstarPlanning.getSnapshot(),key=kind==='week'?'weekPlan':kind==='timetable'?'timetable':'followUps';if(!confirm('Remove this item?'))return;const next=(snap[key]||[]).filter(x=>String(x.id)!==String(id));if(window.NorthstarPlanning.update({[key]:next})){renderPlanningPages();toast('Item removed.')}else toast('Could not update this section.');});
 document.addEventListener('northstar:workspace-updated',renderPlanningPages);
 
-</script>
-<script src="/ali-planning.js"></script>
-<script src="/ali-import.js">
 function renderControlCenter(){
  const all=Array.isArray(state.approvals)?state.approvals:[];
  const pending=all.filter(x=>x.status==='Pending'),approved=all.filter(x=>x.status==='Approved'),rejected=all.filter(x=>x.status==='Declined');
@@ -1510,5 +1507,8 @@ document.getElementById('approvalQueue').addEventListener('click',e=>{
  if(!save()){state=previous;renderAll();return}toast(approve?'Approved. Task created.':'Proposal declined; no task was created.');
 });
 
+
 </script>
+<script src="/ali-planning.js"></script>
+<script src="/ali-import.js"></script>
 </body></html>
