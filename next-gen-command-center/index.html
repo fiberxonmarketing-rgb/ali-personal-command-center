@@ -182,10 +182,10 @@ body{background:radial-gradient(ellipse at 82% -12%,#e2ecfb 0,transparent 35%),v
 <button data-page="week"><span class="ico">▦</span>7-Day Plan</button>
 <button data-page="timetable"><span class="ico">◷</span>Timetable</button>
 <button data-page="clickup"><span class="ico">↗</span>ClickUp Operations</button>
+<button data-page="followups"><span class="ico">↗</span>Waiting / Follow-ups</button>
 </div></details>
 <details class="nav-group"><summary><span class="group-icon">02</span><span>Finance</span><span class="group-chevron">⌄</span></summary><div class="nav-sub">
 <button data-page="money"><span class="ico">▣</span>Money Control</button>
-<button data-page="followups"><span class="ico">↗</span>Waiting / Follow-ups</button>
 </div></details>
 <details class="nav-group"><summary><span class="group-icon">03</span><span>Career</span><span class="group-chevron">⌄</span></summary><div class="nav-sub">
 <button data-page="career"><span class="ico">▤</span>Career Pipeline</button>
@@ -223,7 +223,7 @@ body{background:radial-gradient(ellipse at 82% -12%,#e2ecfb 0,transparent 35%),v
 <div class="card"><div class="sectionhead"><div><h2>Needs your attention</h2><p>Items waiting for your review.</p></div><button class="button small" data-goto="control">Review ↗</button></div><div id="homeAttention"><div class="empty">Loading your pending items…</div></div></div>
 </div>
 </div>
-<div class="card" style="margin-top:16px"><div class="sectionhead"><div><h2>Quick access</h2><p>Go straight to the area you need.</p></div></div><div class="grid metrics"><button class="button" data-goto="career">Career</button><button class="button" data-goto="learning">Learning</button><button class="button" data-goto="projects">Projects & Clients</button><button class="button" data-goto="week">7-Day Plan</button></div></div>
+<div class="card" style="margin-top:16px"><div class="sectionhead"><div><h2>Quick access</h2><p>Go straight to the area you need.</p></div></div><div class="grid metrics"><button class="button" data-goto="career">Career</button><button class="button" data-goto="learning">Learning</button><button class="button" data-goto="projects">Projects & Clients</button></div></div>
 <div class="footer-note">Your workspace data is currently stored in this browser. Export regular backups. Cloud sync is not configured yet.</div>
 </section>
 <section class="page" id="page-control">
@@ -260,7 +260,6 @@ body{background:radial-gradient(ellipse at 82% -12%,#e2ecfb 0,transparent 35%),v
 <div class="grid metrics">
 <div class="card"><div class="metric-top"><span>Open tasks</span><span class="metric-icon">◎</span></div><div class="metric-num" id="myDayOpenCount">0</div><div class="metric-foot">Work not yet completed</div></div>
 <div class="card"><div class="metric-top"><span>Due today / overdue</span><span class="metric-icon">◷</span></div><div class="metric-num" id="myDayDueCount">0</div><div class="metric-foot">Tasks needing attention</div></div>
-<div class="card"><div class="metric-top"><span>Follow-ups due</span><span class="metric-icon">↗</span></div><div class="metric-num" id="myDayFollowCount">0</div><div class="metric-foot">Waiting items to revisit</div></div>
 </div>
 <div class="grid two-col" style="margin-bottom:16px">
 <div class="card"><div class="sectionhead"><div><h2>Today's rhythm</h2><p>Your saved timetable, in time order.</p></div><button class="button small" data-goto="timetable">Edit timetable ↗</button></div><div id="myDaySchedule" class="panel-list"></div></div>
