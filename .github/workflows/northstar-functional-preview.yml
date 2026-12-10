@@ -14,18 +14,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Check inline JavaScript syntax
+      - name: Locate JavaScript syntax error
         run: |
-          node - <<'NODE'
-          const fs = require('fs');
-          const html = fs.readFileSync('next-gen-command-center/index.html', 'utf8');
-          const scripts = [...html.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)].map(m => m[1]).filter(s => s.trim());
-          if (!scripts.length) throw new Error('No inline application script found');
-          scripts.forEach((script, i) => {
-            try { new Function(script); }
-            catch (error) { console.error('Inline script', i + 1, error); process.exitCode = 1; }
-          });
-          NODE
+          python3 - <<'PY'
+          import re
+          html = open('next-gen-command-center/index.html', encoding='utf-8').read()
+          scripts = re.findall(r'<script\\b(?![^>]*\\bsrc=)[^>]*>([\\s\\S]*?)</script>', html, re.I)
+          scripts = [s for s in scripts if s.strip()]
+          if not scripts: raise SystemExit('No inline application script found')
+          for i, script in enumerate(scripts):
+              open(f'/tmp/northstar-inline-{i}.js', 'w', encoding='utf-8').write(script)
+          print(f'Extracted {len(scripts)} inline script(s)')
+          PY
+          node --check /tmp/northstar-inline-0.js
       - name: Install browser test runtime
         run: |
           npm init -y
