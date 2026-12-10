@@ -164,7 +164,7 @@ body{background:radial-gradient(ellipse at 82% -12%,#e2ecfb 0,transparent 35%),v
 .resource-course-card{border-radius:12px;cursor:pointer;min-width:0}
 .resource-course-card[aria-pressed="true"],.resource-course-card.resource-preview-selected{border-color:#4f8b69;box-shadow:0 0 0 2px #4f8b6925}
 .resource-course-thumb{height:92px!important;min-height:92px;background:#edf2f6}
-.resource-course-thumb>img,.resource-file-preview,.resource-file-preview-media{width:100%;height:100%;object-fit:cover}
+.resource-course-thumb>img,.resource-course-thumb>iframe,.resource-file-preview,.resource-file-preview-media{width:100%;height:100%;object-fit:cover;border:0}.resource-course-thumb>iframe{display:block;aspect-ratio:16/9}
 .resource-file-preview{overflow:hidden;display:grid;place-items:center}
 .resource-file-preview video{width:100%;height:100%;object-fit:cover}
 .resource-course-body{padding:8px!important;gap:5px!important}
@@ -797,7 +797,7 @@ function projectResourceMeta(p,rid){p.resourceMeta=p.resourceMeta||{};return p.r
 function projectResourceCard(r,p){
  const m=projectResourceMeta(p,r.id),pid=esc(p.id),rid=esc(r.id),cat=esc(m.category||'Other'),status=esc(m.status||'Not started'),name=esc(r.title||'Untitled resource'),folderPath=esc(r.relativePath||''),yt=(r.assetType==='YouTube Video'||r.assetType==='YouTube Playlist')?safeYouTubeLink(r.url):null,mime=String(r.mimeType||'').toLowerCase(),mediaKind=projectMediaKind(r),isPlaylist=yt?.type==='playlist';
  let media='';
- if(yt?.videoId)media='<img src="https://img.youtube.com/vi/'+encodeURIComponent(yt.videoId)+'/hqdefault.jpg" alt="'+name+' thumbnail" loading="lazy">';
+ if(yt?.videoId||yt?.type==='playlist')media='<iframe src="'+esc(yt.embed+(yt.embed.includes('?')?'&':'?')+'autoplay=0&controls=1&playsinline=1')+'" title="'+name+' inline video preview" loading="lazy" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe>';
  else if(r.kind==='file'&&(mime.startsWith('image/')||mime.startsWith('video/')||mime.includes('pdf')))media='<div class="resource-file-preview" data-project-file-preview="'+rid+'" data-preview-kind="'+(mime.startsWith('image/')?'image':mime.startsWith('video/')?'video':'pdf')+'"><div class="resource-thumb-placeholder"><span>'+(mime.startsWith('image/')?'▧':mime.startsWith('video/')?'▶':'PDF')+'</span><small>'+(mime.startsWith('image/')?'IMAGE':mime.startsWith('video/')?'VIDEO':'DOCUMENT')+'</small></div></div>';
  else if(mediaKind==='video'&&r.url)media='<div class="resource-file-preview" data-project-inline-url="'+esc(safeExternalHttpUrl(r.url)||'')+'" data-preview-kind="video"><span class="resource-thumb-placeholder"><span>▶</span><small>VIDEO</small></span></div>';
  else media='<div class="resource-thumb-placeholder"><span>'+(mime.startsWith('audio/')?'♫':mime.includes('pdf')?'PDF':isPlaylist?'▶':mime.startsWith('image/')?'▧':'▦')+'</span><small>'+(mime.startsWith('audio/')?'AUDIO':mime.includes('pdf')?'PDF DOCUMENT':isPlaylist?'YOUTUBE PLAYLIST':r.kind==='file'?'FILE':'WEBSITE')+'</small></div>';
