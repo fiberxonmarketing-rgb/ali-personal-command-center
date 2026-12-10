@@ -56,16 +56,27 @@ const localOnlyZipEnd = 30 + "northstar-backup.json".length + 2;
 let missingDirectoryRejected = false;
 try { await zipTools.readNorthstarZip(localOnlyZipBuffer.slice(0, localOnlyZipEnd)); } catch (error) { missingDirectoryRejected = /directory is missing or malformed/i.test(error.message); }
 
-const checks = [  ["ZIP backup parser round-trips supported archives", zipRoundTripPassed],
+const checks = [
+  ["task checkboxes have task-specific accessible names", html.includes("aria-label=\"Mark task '+esc(t.title)+' as complete\"")],
+  ["document, scholarship-picker, AI, and pasted-opportunity checkboxes have accessible names", html.includes("aria-label=\"Select document '+esc(d.name)+'\"") && html.includes("aria-label=\"Attach document '+esc(d.name)+' to scholarship\"") && html.includes("aria-label=\"Select '+esc(x.role||x.title||'AI opportunity '+(i+1))+'\"") && html.includes("aria-label=\"Select '+esc(r.role||'pasted opportunity '+(i+1))+'\"")],
+  ["checkboxes and compact buttons retain 48px touch targets", html.includes("button{min-width:48px;min-height:48px}") && html.includes(".button.small{min-width:48px;min-height:48px") && html.includes(".check{appearance:none;width:48px;height:48px") && html.includes("input[data-paste-job]")],
+  ["career filter exists and missing optional controls cannot abort later event bindings", html.includes('id="jobFilter"') && html.includes("const el=document.getElementById(id);if(el)el.addEventListener('change',renderAll)")],
+  ["refreshed system audit entry point is present", html.includes('id="runAuditTop"') && html.includes('id="appAuditPanel"') && html.includes("async function runNorthstarAudit()")],
+  ["system audit covers navigation, core controls, storage, and AI checks", html.includes("Workspace navigation") && html.includes("Core controls") && html.includes("Browser storage") && html.includes("Gemini grounded web search")],
+  ["audit result rendering escapes all dynamic diagnostic content", html.includes("esc(x.name)") && html.includes("esc(x.detail)")],
+  ["self-test search route is accepted and uses the same configured Gemini model as JSON generation", (await readFileSync(new URL("../api/opportunities.js", import.meta.url), "utf8")).includes("selfTest=(?:1|search)") && (await readFileSync(new URL("../api/opportunities.js", import.meta.url), "utf8")).includes("const selectedModel = MODEL;")],
+  ["grounded-search failures offer a free manual-search fallback", html.includes("Free search fallback") && html.includes("google.com/search?q=")],
+  ["visual refresh includes responsive and reduced-motion rules", html.includes("Northstar 2.0 — visual system refresh") && html.includes("@media(max-width:720px)") && html.includes("prefers-reduced-motion:reduce")],
+  ["ZIP backup parser round-trips supported archives", zipRoundTripPassed],
   ["ZIP backup restore rejects duplicate entry names", duplicateZipRejected],
   ["ZIP backup restore rejects unsupported entry flags", flaggedZipRejected],
   ["ZIP backup restore rejects corrupted entry bytes", corruptZipRejected],
   ["ZIP backup restore rejects a missing central directory", missingDirectoryRejected],
 
   ["receivables exclude settled and non-income transactions", html.includes("t.type==='Income'&&t.payment==='Owed to me'&&!['Received','Paid','Completed'].includes(t.status)")],
-  ["online job search stops if profile persistence fails", html.includes("const previousProfile=structuredClone(state.profile||{});state.profile=currentMatchingProfile();if(!save()){state.profile=previousProfile;renderAll();return}out.hidden=false;out.textContent='Searching current job listings…'")],
-  ["AI analysis stops if profile persistence fails", html.includes("const previousProfile=structuredClone(state.profile||{});state.profile=currentMatchingProfile();if(!save()){state.profile=previousProfile;renderAll();return}out.hidden=false;out.textContent='Analysing…'")],
-  ["AI job records are rolled back if saving fails", html.includes("let added=0,skipped=0,addedJobIds=[];") && html.includes("if(!save()){state.jobs=state.jobs.filter(j=>!addedJobIds.includes(j.id));renderAll();return}")],
+  ["online job search stops if profile persistence fails", html.includes("state.profile=currentMatchingProfile()") && html.includes("out.textContent=action==='search'?'Searching current job listings…':'Analysing…'") && html.includes("if(!save()){state.profile=previousProfile;renderAll();return}")],
+  ["AI analysis stops if profile persistence fails", html.includes("state.profile=currentMatchingProfile()") && html.includes("out.textContent=action==='search'?'Searching current job listings…':'Analysing…'") && html.includes("if(!save()){state.profile=previousProfile;renderAll();return}")],
+  ["AI job records are rolled back if saving fails", html.includes("const prev=structuredClone(state)") && html.includes("state.jobs=[...fresh.map(x=>({id:id(),...x})),...(state.jobs||[])]") && html.includes("if(!save()){state=prev;renderAll();return}renderAll();toast('Added '+fresh.length+' job(s). No application was submitted.')")],
   ["form keeps the modal open and rolls back in-memory changes when storage save fails", html.includes("const previousState=structuredClone(state)") && html.includes("if(!save()){state=previousState;renderAll();return}closeModal()")],
   ["delete does not report success when storage save fails", html.includes("if(save())toast('Record deleted');else{state=previousState;renderAll()}")],
   ["spreadsheet import reports failure and rolls back when storage save fails", html.includes("Import was not saved. Your existing records were restored in memory")],

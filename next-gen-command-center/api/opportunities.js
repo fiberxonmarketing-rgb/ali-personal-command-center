@@ -60,11 +60,12 @@ export default async function handler(req, res) {
   res.setHeader("X-Content-Type-Options", "nosniff");
   if (req.method === "GET") {
     if (!process.env.GEMINI_API_KEY) return res.status(503).json({ ok: false, service: "Northstar Opportunity Analyst", geminiConfigured: false, error: "GEMINI_API_KEY is missing from this deployment." });
-    if (!String(req.url || "").includes("selfTest=1")) return res.status(200).json({ ok: true, service: "Northstar Opportunity Analyst", geminiConfigured: true, model: MODEL, diagnostic: "API key is present; append ?selfTest=1 to test Gemini connectivity." });
+    if (!/[?&]selfTest=(?:1|search)(?:&|$)/.test(String(req.url || ""))) return res.status(200).json({ ok: true, service: "Northstar Opportunity Analyst", geminiConfigured: true, model: MODEL, diagnostic: "API key is present; use ?selfTest=1 for model JSON output or ?selfTest=search for grounded web search." });
     const clientKey = String(req.headers["x-real-ip"] || req.socket?.remoteAddress || req.headers["x-forwarded-for"] || "unknown").split(",")[0].trim().slice(0, 100);
     if (!allowRequest("selftest:" + clientKey)) return res.status(429).json({ ok: false, error: "Diagnostic rate limit reached. Wait a minute and retry." });
     try {
       const searchTest = String(req.url || "").includes("selfTest=search");
+      const selectedModel = MODEL;
       const testRequest = {
         contents: [{ role: "user", parts: [{ text: searchTest
           ? "Use Google Search to find the official careers website for Microsoft. Return a brief summary with the source URL."
@@ -72,7 +73,7 @@ export default async function handler(req, res) {
         generationConfig: searchTest ? { temperature: 0 } : { temperature: 0, responseMimeType: "application/json" }
       };
       if (searchTest) testRequest.tools = [{ google_search: {} }];
-      const check = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(MODEL) + ":generateContent", {
+      const check = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(selectedModel) + ":generateContent", {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY },
         body: JSON.stringify(testRequest),
@@ -81,7 +82,7 @@ export default async function handler(req, res) {
       const result = await check.json().catch(() => ({}));
       if (!check.ok) {
         console.error("Gemini self-test failed", check.status, result?.error?.status || result?.error?.message || "unknown");
-        return res.status(502).json({ ok: false, geminiConfigured: true, model: MODEL, upstreamStatus: check.status, error: check.status === 401 || check.status === 403 ? "Gemini rejected the API key or its permissions." : check.status === 429 ? "Gemini quota or rate limit reached." : check.status === 404 ? "Gemini model was not found; check the configured model name." : check.status === 503 ? "Gemini is temporarily unavailable or the project has no available capacity. Retry shortly; if persistent, check Google AI Studio quota and billing." : "Gemini API returned an error; check model access and server logs." });
+        return res.status(502).json({ ok: false, geminiConfigured: true, model: selectedModel, upstreamStatus: check.status, error: check.status === 401 || check.status === 403 ? "Gemini rejected the API key or its permissions." : check.status === 429 ? "Gemini quota or rate limit reached." : check.status === 404 ? "Gemini model was not found; check the configured model name." : check.status === 503 ? "Gemini is temporarily unavailable or the project has no available capacity. Retry shortly; if persistent, check Google AI Studio quota and billing." : "Gemini API returned an error; check model access and server logs." });
       }
       const candidate = result?.candidates?.[0];
       const answer = (candidate?.content?.parts || []).map(p => p.text || "").join("");
@@ -89,10 +90,10 @@ export default async function handler(req, res) {
       let jsonResponseValid = false;
       if (!searchTest) { try { jsonResponseValid = Array.isArray(jsonFromText(answer)); } catch {} }
       const ok = searchTest ? Boolean(answer) && sources > 0 : jsonResponseValid;
-      return res.status(200).json({ ok, geminiConfigured: true, model: MODEL, geminiResponded: Boolean(answer), jsonResponseValid, webSearchTest: searchTest, groundingSources: sources, diagnostic: searchTest ? (sources ? "Gemini web grounding returned source links." : "Gemini answered but did not return grounding sources.") : (jsonResponseValid ? "Gemini returned parseable JSON." : "Gemini response could not be parsed as a JSON array.") });
+      return res.status(200).json({ ok, geminiConfigured: true, model: selectedModel, geminiResponded: Boolean(answer), jsonResponseValid, webSearchTest: searchTest, groundingSources: sources, diagnostic: searchTest ? (sources ? "Gemini web grounding returned source links." : "Gemini answered but did not return grounding sources.") : (jsonResponseValid ? "Gemini returned parseable JSON." : "Gemini response could not be parsed as a JSON array.") });
     } catch (error) {
       console.error("Gemini self-test network failure", error?.message || error);
-      return res.status(502).json({ ok: false, geminiConfigured: true, model: MODEL, error: error?.name === "TimeoutError" ? "Gemini diagnostic timed out." : "Could not reach Gemini from the server." });
+      return res.status(502).json({ ok: false, geminiConfigured: true, model: selectedModel, error: error?.name === "TimeoutError" ? "Gemini diagnostic timed out." : "Could not reach Gemini from the server." });
     }
   }
   if (req.method !== "POST") {
@@ -111,6 +112,7 @@ export default async function handler(req, res) {
     if (action === "analyze" && !text) return res.status(400).json({ ok: false, error: "Paste one or more adverts or a table first." });
     if (action === "search" && !query) return res.status(400).json({ ok: false, error: "Enter a job or scholarship search query first." });
 
+    const selectedModel = MODEL;
     const request = {
       contents: [{ role: "user", parts: [{ text: promptFor({ action, mode, text, query, profile: body.profile }) }] }],
       generationConfig: action === "search" ? { temperature: 0.15 } : { temperature: 0.15, responseMimeType: "application/json" }
@@ -125,8 +127,17 @@ export default async function handler(req, res) {
     const payload = await upstream.json().catch(() => ({}));
     if (!upstream.ok) {
       console.error("Gemini API error", upstream.status, payload?.error?.status || payload?.error?.message || "unknown");
-      const status = upstream.status === 429 ? 429 : upstream.status === 401 || upstream.status === 403 ? 503 : 502;
-      return res.status(status).json({ ok: false, error: upstream.status === 429 ? "Gemini rate limit or quota reached. Wait and try again." : "Gemini request failed. Check the server-side API key, model access and quota in Vercel/Google AI Studio." });
+      const status = upstream.status === 429 ? 429 : upstream.status === 503 ? 503 : 502;
+      const error = upstream.status === 404 && action === "search"
+        ? "The free-tier Gemini search model is not available to this project. Use the built-in free Google Search fallback and analyze pasted listings."
+        : upstream.status === 429
+          ? "Gemini free-tier quota or rate limit reached. Wait for the quota window to reset before retrying."
+          : upstream.status === 503
+            ? "Gemini is temporarily unavailable or has no available capacity. Retry later; no opportunity results were generated."
+            : upstream.status === 401 || upstream.status === 403
+              ? "Gemini rejected the server-side API key or its permissions. Check the key configuration in Google AI Studio and Vercel."
+              : "Gemini request failed. Check model access and the server-side configuration.";
+      return res.status(status).json({ ok: false, model: selectedModel, upstreamStatus: upstream.status, error });
     }
     const candidate = payload.candidates?.[0];
     const responseText = (candidate?.content?.parts || []).filter(p => !p.thought).map(p => p.text || "").join("\n");
@@ -139,7 +150,7 @@ export default async function handler(req, res) {
     }).slice(0, 20);
     const grounding = candidate?.groundingMetadata;
     const sources = (grounding?.groundingChunks || []).map(c => c.web).filter(w => w?.uri).map(w => ({ title: w.title || "", url: w.uri }));
-    return res.status(200).json({ ok: true, action, mode, model: MODEL, opportunities: filtered, sources, searchedAt: new Date().toISOString() });
+    return res.status(200).json({ ok: true, action, mode, model: selectedModel, opportunities: filtered, sources, searchedAt: new Date().toISOString() });
   } catch (error) {
     console.error("Opportunity analysis failed", error?.message || error);
     return res.status(502).json({ ok: false, error: error?.name === "TimeoutError" ? "Gemini took too long. Try a smaller input." : (error?.message || "Opportunity analysis failed.") });
