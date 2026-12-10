@@ -133,6 +133,13 @@ const checks = [
   ["poster records require explicit selection and manual save", html.includes("Add selected reviewed jobs to Career Pipeline") && html.includes("data-poster-select") && html.includes("if(!save()){state=previous;renderAll();return}")],
   ["public source defaults contain no personal profile or sample-task data", html.includes("profile:{education:'',currentStudy:'',semester:'',location:'',experience:'',skills:'',preferredRoles:''},tasks:[]") && !html.includes("BBIT at Virtual University") && !html.includes("Clinical Skills Lab Attendant") && !html.includes("Karachi, Pakistan")],
   ["scholarship marks and degree requirements require profile-based manual verification", html.includes("A minimum marks threshold was detected. Compare it with your own education record") && !html.includes("recorded Intermediate result (45%)") && !html.includes("your profile is at BBIT Semester 1")],
+
+  ["project resources use playlists and contain no folder UI or folder copy", html.includes("data-create-project-playlist") && html.includes("My playlists") && !html.includes("Use folders to organize files by topic") && !html.includes("data-create-project-folder")],
+  ["one Add Resource form supports file, website, YouTube video and YouTube playlist sources", html.includes("name=\"sourceType\"") && html.includes("value=\"file\"") && html.includes("value=\"link\"") && html.includes("value=\"YouTube Video\"") && html.includes("value=\"YouTube Playlist\"") && html.includes("resourceFileField") && html.includes("resourceUrlField")],
+  ["resource uploads store file blobs and save category, status and playlist metadata", html.includes("storeDocumentBlob(d.id,file)") && html.includes("p.resourceMeta[d.id]={category:d.category,status:d.status}") && html.includes("p.resourcePlaylists[d.id]=d.playlistId")],
+  ["website and YouTube links are validated and assigned to playlists", html.includes("safeYouTubeLink(d.url)") && html.includes("safeExternalHttpUrl(d.url)") && html.includes("assetType:yt?d.sourceType:'Website / Link'") && html.includes("p.resourceMeta[rid]={category:d.category,status:d.status}")],
+  ["project resources provide category/status filters, YouTube player and quick study log", html.includes("data-resource-category-filter") && html.includes("data-resource-status-filter") && html.includes("YouTube learning player") && html.includes("data-project-study-save") && html.includes("studyLog.push")],
+
 ];
 
 for (const [name, passed] of checks) {
